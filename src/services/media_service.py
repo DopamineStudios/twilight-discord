@@ -2,8 +2,10 @@ import re
 import os
 import tempfile
 import mimetypes
+import base64
 import aiohttp
-from google.genai import types
+from openai import AsyncOpenAI
+import config
 
 MEDIA_REGEX = re.compile(r'(https?://\S+)', re.IGNORECASE)
 IMAGE_MEDIA_PATTERNS = [
@@ -20,7 +22,7 @@ class MediaService:
     def __init__(self):
         pass
 
-    async def handle_attachments(self, attachments, client):
+    async def handle_attachments(self, attachments):
         uploaded_parts = []
         async with aiohttp.ClientSession() as session:
             for att in attachments:
@@ -34,22 +36,15 @@ class MediaService:
                     async with session.get(att.url) as resp:
                         if resp.status == 200:
                             data = await resp.read()
-                            with tempfile.NamedTemporaryFile(delete=False, suffix=f"_{att.filename}") as temp_file:
-                                temp_file.write(data)
-                                temp_path = temp_file.name
-
-                            try:
-                                gemini_file = client.files.upload(
-                                    file=temp_path,
-                                    config={'display_name': att.filename, 'mime_type': mime_type}
-                                )
-                                uploaded_parts.append(gemini_file)
-                            finally:
-                                if os.path.exists(temp_path):
-                                    os.remove(temp_path)
+                            b64_data = base64.b64encode(data).decode('utf-8')
+                            data_url = f"data:{mime_type};base64,{b64_data}"
+                            uploaded_parts.append({
+                                "type": "image_url",
+                                "image_url": {"url": data_url}
+                            })
         return uploaded_parts
 
-    async def handle_remote_links(self, message, client):
+    async def handle_remote_links(self, message):
         uploaded_parts = []
         links = MEDIA_REGEX.findall(message.content)
         if not links:
@@ -71,20 +66,12 @@ class MediaService:
                                 else:
                                     mime_type = content_type
 
-                                ext = mimetypes.guess_extension(mime_type) or ".bin"
-                                with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as temp_file:
-                                    temp_file.write(data)
-                                temp_path = temp_file.name
-
-                                try:
-                                    gemini_file = client.files.upload(
-                                        file=temp_path,
-                                        config={'display_name': url.split('/')[-1], 'mime_type': mime_type}
-                                    )
-                                    uploaded_parts.append(gemini_file)
-                                finally:
-                                    if os.path.exists(temp_path):
-                                        os.remove(temp_path)
+                                b64_data = base64.b64encode(data).decode('utf-8')
+                                data_url = f"data:{mime_type};base64,{b64_data}"
+                                uploaded_parts.append({
+                                    "type": "image_url",
+                                    "image_url": {"url": data_url}
+                                })
                 except Exception:
                     pass
         return uploaded_parts

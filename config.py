@@ -16,11 +16,12 @@ else:
 if not TOKEN:
     raise SystemExit("Set DISCORD_TOKEN in .env")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", None)
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", None)
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 
 # AI Models & Configuration Settings (Configurable via Environment Variables)
-MAIN_MODEL = os.getenv("MAIN_MODEL", "models/gemma-4-26b-a4b-it")
-IMAGE_DESCRIBER_MODEL = os.getenv("IMAGE_DESCRIBER_MODEL", "models/gemma-4-31b-it")
+MAIN_MODEL = os.getenv("MAIN_MODEL", "gpt-4o")
+IMAGE_DESCRIBER_MODEL = os.getenv("IMAGE_DESCRIBER_MODEL", "gpt-4o")
 MAX_CONTEXT_TOKENS = int(os.getenv("MAX_CONTEXT_TOKENS", "64000"))
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
 MONITOR_PORT = int(os.getenv("MONITOR_PORT", "8080"))

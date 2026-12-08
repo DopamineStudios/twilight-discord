@@ -1,12 +1,9 @@
 import time
 import re
-import random
 import asyncio
 import functools
 import discord
-import google.genai as genai
-from google.genai.types import GenerationConfig
-from google.genai import types
+from openai import AsyncOpenAI
 from datetime import datetime, timezone
 from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
 import config
@@ -37,7 +34,10 @@ class AIService:
         self.cache_service = cache_service
         self.media_service = media_service
         
-        self.client = genai.Client(api_key=config.GEMINI_API_KEY) if config.GEMINI_API_KEY else None
+        self.client = AsyncOpenAI(
+            api_key=config.OPENAI_API_KEY,
+            base_url=config.OPENAI_BASE_URL
+        ) if config.OPENAI_API_KEY else None
         
         self.message_history = {}
         self.last_activity = {}
@@ -84,26 +84,6 @@ class AIService:
             return clean_text, thinking_process
         return text, ""
 
-    def _extract_thought_text(self, chunk):
-        thought_text = ""
-        if not chunk.candidates:
-            return thought_text
-        for candidate in chunk.candidates:
-            if not candidate.content or not candidate.content.parts:
-                continue
-            for part in candidate.content.parts:
-                if getattr(part, "thought", None) and part.text:
-                    thought_text += part.text
-        return thought_text
-
-    def _matches_thinking_keyword(self, line_lower: str, keyword: str) -> bool:
-        keyword = keyword.strip()
-        if not keyword:
-            return False
-        if ' ' in keyword:
-            return keyword in line_lower
-        return get_keyword_regex(keyword).search(line_lower) is not None
-
     def _derive_thinking_step(self, thinking_text: str) -> str:
         lines = [line.strip() for line in thinking_text.split('\n') if line.strip()]
         if not lines:
@@ -112,7 +92,7 @@ class AIService:
             line_lower = line.lower()
             clean_line = LEADING_CLEAN_REGEX.sub('', line).strip()
             for keywords, step in self._THINKING_STEP_RULES:
-                if any(self._matches_thinking_keyword(line_lower, k) for k in keywords):
+                if any(k in line_lower for k in keywords):
                     return step
             match_colon = HEADER_COLON_REGEX.match(clean_line)
             if match_colon:
@@ -160,84 +140,13 @@ class AIService:
         new_text += text[last_idx:]
         return new_text
 
-    def _prepare_search_context(self, history):
-        sanitized_history = []
-        for content in history:
-            clean_parts = []
-            for part in content.parts:
-                if hasattr(part, 'text') and part.text:
-                    clean_parts.append(types.Part(text=part.text))
-                elif hasattr(part, 'file_data') or hasattr(part, 'inline_data') or (hasattr(part, 'uri') and part.uri):
-                    clean_parts.append(part)
-            if clean_parts:
-                sanitized_history.append(types.Content(role=content.role, parts=clean_parts))
-        return sanitized_history
-
     async def _calculate_token_metrics(self, prompt_text: str, history_list: list, response_text: str) -> tuple[str, str]:
-        try:
-            combined_payload = prompt_text + response_text + "".join([str(msg) for msg in history_list])
-            token_count_resp = self.client.models.count_tokens(
-                model=config.MAIN_MODEL,
-                contents=combined_payload
-            )
-            total_tokens = token_count_resp.total_tokens
-        except Exception:
-            total_tokens = len(prompt_text + response_text) // 4
-
+        total_tokens = len(prompt_text + response_text + "".join([str(msg) for msg in history_list])) // 4
         max_context = config.MAX_CONTEXT_TOKENS
         token_format = f"{total_tokens}/{max_context // 1000}k"
         calculated_percentage = (total_tokens / max_context) * 100
         context_percent = f"{min(100, calculated_percentage):.1f}%"
         return token_format, context_percent
-
-    async def _compact_multimodal_history(self, identifier: int, keep_recent_turns: int = 3):
-        history = self.message_history.get(identifier, [])
-        if not history:
-            return
-        keep_entries_count = keep_recent_turns * 2
-        compaction_threshold = max(0, len(history) - keep_entries_count)
-        for idx in range(compaction_threshold):
-            content = history[idx]
-            if content.role != "user":
-                continue
-            file_parts = [
-                part for part in content.parts
-                if hasattr(part, 'file_data') or hasattr(part, 'inline_data') or (hasattr(part, 'uri') and part.uri)
-            ]
-            if not file_parts:
-                continue
-            try:
-                desc_resp = await self.client.aio.models.generate_content(
-                    model=config.IMAGE_DESCRIBER_MODEL,
-                    contents=file_parts + [types.Part(text="Describe this attachment in one concise sentence.")]
-                )
-                summary_text = f"\n*[History Context: Attachment contained: {desc_resp.text.strip()}]*"
-            except Exception:
-                summary_text = "\n*[History Context: Attachment processed]*"
-            text_parts = [part.text for part in content.parts if hasattr(part, 'text') and part.text]
-            combined_text = "\n".join(text_parts) + summary_text
-            history[idx] = types.Content(role="user", parts=[types.Part(text=combined_text)])
-
-    async def _trim_to_tokens(self, identifier, active_model_name, gen_config, max_tokens: int):
-        if identifier not in self.message_history or not self.message_history[identifier]:
-            return
-        while True:
-            try:
-                current_context = self._prepare_search_context(self.message_history[identifier])
-                if hasattr(gen_config, 'system_instruction') and gen_config.system_instruction:
-                    system_content = types.Content(role="system", parts=[types.Part(text=gen_config.system_instruction)])
-                    current_context = [system_content] + current_context
-                token_count_resp = self.client.models.count_tokens(model=active_model_name, contents=current_context)
-                if token_count_resp.total_tokens <= max_tokens:
-                    break
-            except Exception:
-                if len(self.message_history[identifier]) <= 2:
-                    break
-            if len(self.message_history[identifier]) >= 2:
-                self.message_history[identifier].pop(0)
-                self.message_history[identifier].pop(0)
-            else:
-                break
 
     async def _personality_worker(self, message: discord.Message, stop_event: asyncio.Event, mode: int = 0):
         engine = StatusEngine()
@@ -321,14 +230,18 @@ class AIService:
             start_generation_time = time.time()
             self._manage_history(identifier)
 
-            uploaded_files = await self.media_service.handle_attachments(message.attachments, self.client)
-            remote_files = await self.media_service.handle_remote_links(message, self.client)
+            uploaded_files = await self.media_service.handle_attachments(message.attachments)
+            remote_files = await self.media_service.handle_remote_links(message)
             all_media = uploaded_files + remote_files
 
-            new_user_parts = [types.Part.from_uri(file_uri=feat.uri, mime_type=feat.mime_type) for feat in all_media]
             clean_prompt = re.sub(r'(https?://\S+)', '', prompt).strip()
-            new_user_parts.append(types.Part(text=clean_prompt))
-            new_user_message = types.Content(role="user", parts=new_user_parts)
+            
+            user_content_payload = []
+            if all_media:
+                user_content_payload.extend(all_media)
+            user_content_payload.append({"type": "text", "text": clean_prompt})
+
+            new_user_message = {"role": "user", "content": user_content_payload}
 
             if message.attachments:
                 stop_event.set()
@@ -340,23 +253,26 @@ class AIService:
                 stop_event = asyncio.Event()
                 worker_task = asyncio.create_task(self._personality_worker(queue_msg, stop_event, mode=3))
 
-            config_kwargs = {"thinking_config": types.ThinkingConfig(thinking_level="minimal")}
             formatted_time = now_utc.strftime("%d %B %Y, %H:%M UTC")
             time_prompt = f"It is currently {formatted_time}."
             linethree = f"\n3. We are in Discord server {message.guild.name}, {message.guild.member_count} members." if message.guild else "3. We are in DMs."
-            config_kwargs["system_instruction"] = (
+            system_instruction = (
                 self.system_prompt
-                + f"\n\nSystem Info:\n1. {time_prompt}\n2. Model: **Google Gemma 4 26B**.{linethree}"
+                + f"\n\nSystem Info:\n1. {time_prompt}\n2. Model: **OpenAI Compatible Model**.{linethree}"
             )
-            gen_config = types.GenerateContentConfig(**config_kwargs)
-            current_context = self._prepare_search_context(self.message_history[identifier] + [new_user_message])
+
+            messages_payload = [{"role": "system", "content": system_instruction}]
+            if identifier in self.message_history:
+                messages_payload.extend(self.message_history[identifier])
+            messages_payload.append(new_user_message)
 
             full_content = ""
             full_thinking = ""
-            response = await self.client.aio.models.generate_content_stream(
+            
+            response = await self.client.chat.completions.create(
                 model=config.MAIN_MODEL,
-                contents=current_context,
-                config=gen_config
+                messages=messages_payload,
+                stream=True
             )
 
             first_chunk_received = False
@@ -365,30 +281,15 @@ class AIService:
             last_thinking_step = ""
 
             async for chunk in response:
-                thought_chunk = self._extract_thought_text(chunk)
-                if thought_chunk:
-                    full_thinking += thought_chunk
-                if chunk.text:
-                    full_content += chunk.text
+                delta = chunk.choices[0].delta if chunk.choices else None
+                if not delta:
+                    continue
+                content_chunk = getattr(delta, "content", None)
+                if content_chunk:
+                    full_content += content_chunk
 
                 current_time = time.time()
-                if not full_content.strip() and full_thinking.strip():
-                    if not stop_event.is_set():
-                        stop_event.set()
-                        try:
-                            await worker_task
-                        except Exception:
-                            pass
-                    if current_time - last_thinking_update >= 2:
-                        current_step = self._derive_thinking_step(full_thinking)
-                        if current_step != last_thinking_step:
-                            last_thinking_step = current_step
-                            try:
-                                await queue_msg.edit(content=f"## {config.TWILIGHT_LOADING} {current_step}")
-                            except Exception:
-                                pass
-                        last_thinking_update = current_time
-                elif full_content.strip():
+                if full_content.strip():
                     if not first_chunk_received:
                         first_chunk_received = True
                         stop_event.set()
@@ -408,14 +309,11 @@ class AIService:
 
             if full_content:
                 response_time_str = f"{time.time() - start_generation_time:.1f}s"
-                extracted_thinking = full_thinking.strip()
-                clean_display_text = full_content
-                if not extracted_thinking:
-                    clean_display_text, extracted_thinking = self._extract_thinking_content(full_content)
+                clean_display_text, extracted_thinking = self._extract_thinking_content(full_content)
 
                 token_format, context_percent = await self._calculate_token_metrics(
                     prompt_text=prompt,
-                    history_list=current_context,
+                    history_list=messages_payload,
                     response_text=clean_display_text
                 )
 
@@ -436,7 +334,7 @@ class AIService:
                 self.cache_service.set(
                     message_id=queue_msg.id,
                     response_time=response_time_str,
-                    model="Google Gemma 4 26B",
+                    model=config.MAIN_MODEL,
                     context=context_percent,
                     tokens=token_format,
                     channel_id=message.channel.id,
@@ -450,11 +348,8 @@ class AIService:
 
             self.message_history[identifier].append(new_user_message)
             self.message_history[identifier].append(
-                types.Content(role="model", parts=[types.Part(text=self._replace_markdown_separators(full_content))])
+                {"role": "assistant", "content": self._replace_markdown_separators(full_content)}
             )
-
-            await self._compact_multimodal_history(identifier, keep_recent_turns=3)
-            await self._trim_to_tokens(identifier, config.MAIN_MODEL, gen_config, max_tokens=config.MAX_CONTEXT_TOKENS)
 
             generation_time = time.time() - start_generation_time
             self.cooldowns[identifier] = (time.time(), (generation_time * 0.3) + 10.5)
