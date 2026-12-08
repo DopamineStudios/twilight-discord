@@ -1,6 +1,6 @@
 import discord
 import io
-from datetime import datetime, timezone
+from datetime import datetime, timezone, time
 from beacon import PrivateLayoutView
 import config
 
@@ -60,7 +60,8 @@ class ChatResponseView(PrivateLayoutView):
         view_state: str = "main",
         timeout: float = 3600.0,
         is_final: bool = True,
-        text: str = ""
+        text: str = "",
+        loading_text: str = "Just a sec..."
     ):
         super().__init__(user=user, timeout=timeout)
         self.cog = cog
@@ -71,6 +72,7 @@ class ChatResponseView(PrivateLayoutView):
         self.initial_time_str = initial_time_str
         self.is_final = is_final
         self.text = text
+        self.loading_text = loading_text
 
         self._build_items()
 
@@ -78,8 +80,7 @@ class ChatResponseView(PrivateLayoutView):
         self.clear_items()
         container = discord.ui.Container()
         if not self.is_final:
-            container.add_item(discord.ui.TextDisplay(f"## {config.TWILIGHT_LOADING} Just a sec..."))
-            container.add_item(discord.ui.TextDisplay(f"{self.text} {config.LOADING_DOT}"))
+            container.add_item(discord.ui.TextDisplay(f"## {config.TWILIGHT_LOADING} {self.loading_text}"))
         else:
             container.add_item(discord.ui.TextDisplay(self.text))
             if self.view_state == "main":

@@ -84,6 +84,14 @@ class AIService:
             return clean_text, thinking_process
         return text, ""
 
+    def _matches_thinking_keyword(self, line_lower: str, keyword: str) -> bool:
+        keyword = keyword.strip()
+        if not keyword:
+            return False
+        if ' ' in keyword:
+            return keyword in line_lower
+        return get_keyword_regex(keyword).search(line_lower) is not None
+
     def _derive_thinking_step(self, thinking_text: str) -> str:
         lines = [line.strip() for line in thinking_text.split('\n') if line.strip()]
         if not lines:
@@ -92,7 +100,7 @@ class AIService:
             line_lower = line.lower()
             clean_line = LEADING_CLEAN_REGEX.sub('', line).strip()
             for keywords, step in self._THINKING_STEP_RULES:
-                if any(k in line_lower for k in keywords):
+                if any(self._matches_thinking_keyword(line_lower, k) for k in keywords):
                     return step
             match_colon = HEADER_COLON_REGEX.match(clean_line)
             if match_colon:
@@ -148,7 +156,7 @@ class AIService:
         context_percent = f"{min(100, calculated_percentage):.1f}%"
         return token_format, context_percent
 
-    async def _personality_worker(self, message: discord.Message, stop_event: asyncio.Event, mode: int = 0):
+    async def _personality_worker(self, message: discord.Message, stop_event: asyncio.Event, cog, identifier, user, mode: int = 0):
         engine = StatusEngine()
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=5.0)
@@ -160,7 +168,16 @@ class AIService:
                 break
             picked_response = engine.get_next_unused_status(mode=mode)
             try:
-                await message.edit(content=f"## {config.TWILIGHT_LOADING} {picked_response}")
+                view = await cog.format_response(
+                    user=user,
+                    text="",
+                    is_final=False,
+                    identifier=identifier,
+                    message_id=message.id,
+                    view_state="main",
+                    loading_text=picked_response
+                )
+                await message.edit(view=view)
             except discord.NotFound:
                 break
             try:
@@ -204,14 +221,29 @@ class AIService:
         if not prompt and not message.attachments:
             return
 
+        cog = self.bot.get_cog("AICog")
+        initial_view = await cog.format_response(
+            user=message.author,
+            text="",
+            is_final=False,
+            identifier=identifier,
+            message_id=None,
+            view_state="main",
+            loading_text="Just a sec..."
+        )
+
         if retry_message:
             queue_msg = retry_message
-            await queue_msg.edit(content=f"## {config.TWILIGHT_LOADING} Just a sec...\n\n", view=None, embed=None)
+            await queue_msg.edit(content=None, view=initial_view, embed=None)
         else:
-            queue_msg = await message.reply(f"## {config.TWILIGHT_LOADING} Just a sec...\n\n", mention_author=False)
+            queue_msg = await message.reply(view=initial_view, mention_author=False)
+
+        initial_view.message_id = queue_msg.id
 
         stop_event = asyncio.Event()
-        worker_task = asyncio.create_task(self._personality_worker(queue_msg, stop_event, mode=0))
+        worker_task = asyncio.create_task(
+            self._personality_worker(queue_msg, stop_event, cog, identifier, message.author, mode=0)
+        )
 
         current_time = time.time()
         if identifier in self.cooldowns:
@@ -249,9 +281,21 @@ class AIService:
                     await worker_task
                 except Exception:
                     pass
-                await queue_msg.edit(content=f"## {config.TWILIGHT_LOADING} Analysing...")
+                
+                analysing_view = await cog.format_response(
+                    user=message.author,
+                    text="",
+                    is_final=False,
+                    identifier=identifier,
+                    message_id=queue_msg.id,
+                    view_state="main",
+                    loading_text="Analysing..."
+                )
+                await queue_msg.edit(view=analysing_view)
                 stop_event = asyncio.Event()
-                worker_task = asyncio.create_task(self._personality_worker(queue_msg, stop_event, mode=3))
+                worker_task = asyncio.create_task(
+                    self._personality_worker(queue_msg, stop_event, cog, identifier, message.author, mode=3)
+                )
 
             formatted_time = now_utc.strftime("%d %B %Y, %H:%M UTC")
             time_prompt = f"It is currently {formatted_time}."
@@ -285,11 +329,41 @@ class AIService:
                 if not delta:
                     continue
                 content_chunk = getattr(delta, "content", None)
+                reasoning_chunk = getattr(delta, "reasoning_content", None) or getattr(delta, "reasoning", None)
+                
+                if reasoning_chunk:
+                    full_thinking += reasoning_chunk
                 if content_chunk:
                     full_content += content_chunk
 
                 current_time = time.time()
-                if full_content.strip():
+                if not full_content.strip() and full_thinking.strip():
+                    if not stop_event.is_set():
+                        stop_event.set()
+                        try:
+                            await worker_task
+                        except Exception:
+                            pass
+                    if current_time - last_thinking_update >= 2:
+                        current_step = self._derive_thinking_step(full_thinking)
+                        if current_step != last_thinking_step:
+                            last_thinking_step = current_step
+                            if cog and hasattr(cog, "format_response"):
+                                view = await cog.format_response(
+                                    user=message.author,
+                                    text="",
+                                    is_final=False,
+                                    identifier=identifier,
+                                    message_id=queue_msg.id,
+                                    view_state="main",
+                                    loading_text=current_step
+                                )
+                                try:
+                                    await queue_msg.edit(view=view)
+                                except Exception:
+                                    pass
+                        last_thinking_update = current_time
+                elif full_content.strip():
                     if not first_chunk_received:
                         first_chunk_received = True
                         stop_event.set()
@@ -298,9 +372,15 @@ class AIService:
                         except Exception:
                             pass
                     if current_time - last_update >= 2:
-                        cog = self.bot.get_cog("AICog")
                         if cog and hasattr(cog, "format_response"):
-                            view = await cog.format_response(message.author, full_content, is_final=False)
+                            view = await cog.format_response(
+                                user=message.author,
+                                text=full_content,
+                                is_final=False,
+                                identifier=identifier,
+                                message_id=queue_msg.id,
+                                view_state="main"
+                            )
                             try:
                                 await queue_msg.edit(view=view)
                             except Exception:
@@ -310,6 +390,8 @@ class AIService:
             if full_content:
                 response_time_str = f"{time.time() - start_generation_time:.1f}s"
                 clean_display_text, extracted_thinking = self._extract_thinking_content(full_content)
+                if not extracted_thinking and full_thinking:
+                    extracted_thinking = full_thinking.strip()
 
                 token_format, context_percent = await self._calculate_token_metrics(
                     prompt_text=prompt,
@@ -318,7 +400,6 @@ class AIService:
                 )
 
                 self._active_responses[identifier] = queue_msg.id
-                cog = self.bot.get_cog("AICog")
                 if cog and hasattr(cog, "format_response"):
                     view = await cog.format_response(
                         user=message.author,
@@ -329,7 +410,7 @@ class AIService:
                         initial_time_str=response_time_str,
                         view_state="main"
                     )
-                    await queue_msg.edit(content=None, view=view)
+                    await queue_msg.edit(view=view)
 
                 self.cache_service.set(
                     message_id=queue_msg.id,
@@ -356,7 +437,7 @@ class AIService:
 
         except Exception as e:
             try:
-                await queue_msg.edit(content=f"Error processing AI request: ```{e}```")
+                await queue_msg.edit(content=f"Error processing AI request: ```{e}```", view=None)
             except Exception:
                 pass
         finally:
