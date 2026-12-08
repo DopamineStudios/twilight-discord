@@ -14,7 +14,7 @@ from google.genai import types
 from config import system_prompt, gemini_api_key
 import random # used by _trim_to_tokens()
 import asyncio
-from beacon import preconditions
+from beacon import preconditions, PrivateLayoutView
 from datetime import datetime, timezone
 import mimetypes
 from dataclasses import dataclass
@@ -28,19 +28,19 @@ from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
 
 client = genai.Client(api_key=gemini_api_key)
 
-"""PRODUCTION EMOJIS"""
-reportemoji = "<:ReportEmoji:1515283638164521031>"
-threedotemoji = "<:ThreedotEmoji:1515283624088436767>"
-retryemoji = "<:RetryEmoji:1515283585123483688>"
-backemoji = "<:BackEmoji:1515286702787395724>"
-twilightloading = "<a:twilight_loading_icon:1506347831605198981>"
-loadingdot = "<a:twilight_loading_dot:1506348237722878085>"
+# PRODUCTION EMOJIS
+# reportemoji = "<:ReportEmoji:1515283638164521031>"
+# threedotemoji = "<:ThreedotEmoji:1515283624088436767>"
+# retryemoji = "<:RetryEmoji:1515283585123483688>"
+# backemoji = "<:BackEmoji:1515286702787395724>"
+# twilightloading = "<a:twilight_loading_icon:1506347831605198981>"
+# loadingdot = "<a:twilight_loading_dot:1506348237722878085>"
 
-"""TEST BENCH EMOJIS"""
-"""reportemoji = "<:ReportEmoji:1516126283778756701>"
+# TEST BENCH EMOJIS
+reportemoji = "<:ReportEmoji:1516126283778756701>"
 threedotemoji = "<:ThreedotEmoji:1516126288182644940>"
 retryemoji = "<:RetryEmoji:1516126285775245352>"
-backemoji = "<:BackEmoji:1516126262265909388>"
+backemoji = "<:BackEmoji:1515286702787395724>"
 twilightloading = "<a:twilight_loading_icon:1516126476280398014>"
 loadingdot = "<a:loadingdot:1516126281719218297>"""
 
@@ -104,6 +104,7 @@ class ResponseMetadata:
     timestamp: float
     channel_id: int  # Added to track where the message lives
     thinking_process: str = ""
+    response_text: str = ""
 
 
 class ResponseCache:
@@ -113,7 +114,7 @@ class ResponseCache:
         self.ttl = ttl_seconds
 
     def set(self, message_id: int, response_time: str, model: str, context: str, tokens: str, channel_id: int,
-            thinking_process: str = ""):
+            thinking_process: str = "", response_text: str = ""):
         self._cache[message_id] = ResponseMetadata(
             response_time_str=response_time,
             model_name=model,
@@ -121,7 +122,8 @@ class ResponseCache:
             token_format=tokens,
             timestamp=time.time(),
             channel_id=channel_id,
-            thinking_process=thinking_process
+            thinking_process=thinking_process,
+            response_text=response_text
         )
         # Create a background task that actively wakes up after 1 hour
         asyncio.create_task(self._track_expiry(message_id))
@@ -149,7 +151,20 @@ class ResponseCache:
             channel = self.bot.get_channel(metadata.channel_id) or await self.bot.fetch_channel(metadata.channel_id)
             if channel:
                 message = await channel.fetch_message(message_id)
-                await message.edit(view=ExpiredResponseView())
+                cog = self.bot.get_cog("AICog")
+                if cog:
+                    view = await cog.format_response(
+                        user=message.author,
+                        text=metadata.response_text,
+                        is_final=True,
+                        identifier=metadata.channel_id,
+                        message_id=message_id,
+                        initial_time_str=metadata.response_time_str,
+                        view_state="expired"
+                    )
+                    await message.edit(view=view)
+                else:
+                    await message.edit(view=PrivateLayoutView(user=message.author))
         except discord.NotFound:
             pass
         except discord.Forbidden:
@@ -216,39 +231,110 @@ class ReportReasonModal(discord.ui.Modal, title="Report Response"):
         await report_channel.send(embed=embed)
 
 
-class MainResponseView(discord.ui.View):
-    def __init__(self, cog, identifier, message_id: int | None, cache, initial_time_str: str = "0.0s",
-                 timeout: float = 3600.0):
-        super().__init__(timeout=timeout)
+class ChatResponseView(PrivateLayoutView):
+    def __init__(
+        self,
+        cog,
+        identifier,
+        message_id: int | None,
+        cache,
+        user: discord.User | discord.Member,
+        initial_time_str: str = "0.0s",
+        view_state: str = "main",
+        timeout: float = 3600.0,
+        is_final: bool = True,
+        text: str = ""
+    ):
+        super().__init__(user=user, timeout=timeout)
         self.cog = cog
         self.identifier = identifier
         self.message_id = message_id
         self.cache = cache
-        self.children[0].label = f" {initial_time_str} "
+        self.view_state = view_state
+        self.initial_time_str = initial_time_str
+        self.is_final = is_final
+        self.text = text
 
-        if message_id:
-            self.check_retry_status()
+        self._build_items()
 
-    def check_retry_status(self):
+    def _build_items(self):
+        self.clear_items()
+        container = discord.ui.Container()
+        if not self.is_final:
+            container.add_item(discord.ui.TextDisplay(f"## {twilightloading} Just a sec..."))
+            container.add_item(discord.ui.TextDisplay(f"{self.text} {loadingdot}"))
+        else:
+            container.add_item(discord.ui.TextDisplay(self.text))
+            if self.view_state == "main":
+                btn_time = discord.ui.Button(label=f" {self.initial_time_str} ", style=discord.ButtonStyle.secondary, disabled=True, row=0)
+                btn_retry = discord.ui.Button(label="Retry", style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(retryemoji), row=0)
+                btn_retry.callback = self.retry_callback
+
+                btn_overflow = discord.ui.Button(emoji=discord.PartialEmoji.from_str(threedotemoji), style=discord.ButtonStyle.secondary, row=0)
+                btn_overflow.callback = self.overflow_callback
+
+                row = discord.ui.ActionRow()
+                row.add_item(btn_time)
+                row.add_item(btn_retry)
+                row.add_item(btn_overflow)
+                container.add_item(row)
+
+                if self.message_id:
+                    self._check_retry_status(btn_retry)
+
+            elif self.view_state == "overflow":
+                metadata = self.cache.get(self.message_id) if self.message_id else None
+                ctx_label = f"Context: {metadata.context_percent}" if metadata else "Context: --%"
+                tok_label = f"Tokens: {metadata.token_format}" if metadata else "Tokens: --/--"
+                has_thinking = bool(metadata and metadata.thinking_process)
+
+                btn_back = discord.ui.Button(label="Back", emoji=discord.PartialEmoji.from_str(backemoji), style=discord.ButtonStyle.secondary, row=0)
+                btn_back.callback = self.back_callback
+
+                btn_report = discord.ui.Button(label="Report Response", style=discord.ButtonStyle.danger, emoji=discord.PartialEmoji.from_str(reportemoji), row=1)
+                btn_report.callback = self.report_callback
+
+                btn_thinking = discord.ui.Button(label="Show Thinking Process", style=discord.ButtonStyle.secondary, row=1, disabled=not has_thinking)
+                btn_thinking.callback = self.thinking_callback
+
+                btn_context = discord.ui.Button(label=ctx_label, style=discord.ButtonStyle.secondary, disabled=True, row=2)
+                btn_context.callback = self.context_callback
+
+                btn_tokens = discord.ui.Button(label=tok_label, style=discord.ButtonStyle.secondary, disabled=True, row=2)
+                btn_tokens.callback = self.token_callback
+
+                row = discord.ui.ActionRow()
+                row.add_item(btn_back)
+                row.add_item(btn_report)
+                row.add_item(btn_thinking)
+                row.add_item(btn_context)
+                row.add_item(btn_tokens)
+                container.add_item(row)
+
+            elif self.view_state == "expired":
+                btn_report = discord.ui.Button(label="Report Response", style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(reportemoji), row=0)
+                btn_report.callback = self.report_callback
+                row = discord.ui.ActionRow()
+                row.add_item(btn_report)
+                container.add_item(row)
+
+        self.add_item(container)
+
+    def _check_retry_status(self, button):
+        if not self.message_id:
+            return
         active_id = self.cog._active_responses.get(self.identifier)
         metadata = self.cache.get(self.message_id)
 
         is_latest = (self.message_id == active_id)
         has_expired = False
         if metadata:
-            # 5-minute absolute hard deadline threshold
             has_expired = (time.time() - metadata.timestamp > 300)
 
         if not is_latest or has_expired:
-            self.children[1].disabled = True
+            button.disabled = True
 
-    @discord.ui.button(label="0.0s", style=discord.ButtonStyle.secondary, disabled=True, row=0)
-    async def response_time(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass
-
-    @discord.ui.button(label="Retry", style=discord.ButtonStyle.secondary,
-                       emoji=discord.PartialEmoji.from_str(retryemoji), row=0)
-    async def retry(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def retry_callback(self, interaction: discord.Interaction):
         active_id = self.cog._active_responses.get(self.identifier)
         metadata = self.cache.get(interaction.message.id)
 
@@ -256,7 +342,9 @@ class MainResponseView(discord.ui.View):
         has_expired = (time.time() - metadata.timestamp > 300) if metadata else True
 
         if not is_latest or has_expired:
-            button.disabled = True
+            for child in self.children:
+                if child.label == "Retry" or (getattr(child, "emoji", None) and str(child.emoji) == retryemoji):
+                    child.disabled = True
             await interaction.response.edit_message(view=self)
             await interaction.followup.send(
                 "This response is no longer the active head of the conversation history or has expired.",
@@ -264,7 +352,9 @@ class MainResponseView(discord.ui.View):
             )
             return
 
-        button.disabled = True
+        for child in self.children:
+            if child.label == "Retry" or (getattr(child, "emoji", None) and str(child.emoji) == retryemoji):
+                child.disabled = True
         await interaction.response.edit_message(view=self)
 
         if not interaction.message.reference:
@@ -274,50 +364,46 @@ class MainResponseView(discord.ui.View):
         try:
             user_msg = await interaction.channel.fetch_message(interaction.message.reference.message_id)
         except Exception:
-            await interaction.followup.send("Could not retrieve the original prompt from channel history.",
-                                            ephemeral=True)
+            await interaction.followup.send("Could not retrieve the original prompt from channel history.", ephemeral=True)
             return
 
         await self.cog.on_message(user_msg, retry_message=interaction.message)
 
-    @discord.ui.button(emoji=discord.PartialEmoji.from_str(threedotemoji), style=discord.ButtonStyle.secondary, row=0)
-    async def overflow(self, interaction: discord.Interaction, button: discord.ui.Button):
-        overflow_view = OverflowButtonView(cog=self.cog, identifier=self.identifier, cache=self.cache)
-        overflow_view.update_layout_from_cache(interaction.message.id)
-        await interaction.response.edit_message(view=overflow_view)
+    async def overflow_callback(self, interaction: discord.Interaction):
+        metadata = self.cache.get(interaction.message.id)
+        time_str = metadata.response_time_str if metadata else self.initial_time_str
+        text_content = metadata.response_text if metadata else ""
+        new_view = await self.cog.format_response(
+            user=interaction.user,
+            text=text_content,
+            is_final=True,
+            identifier=self.identifier,
+            message_id=interaction.message.id,
+            initial_time_str=time_str,
+            view_state="overflow"
+        )
+        await interaction.response.edit_message(view=new_view)
 
+    async def back_callback(self, interaction: discord.Interaction):
+        metadata = self.cache.get(interaction.message.id)
+        time_str = metadata.response_time_str if metadata else self.initial_time_str
+        text_content = metadata.response_text if metadata else ""
+        new_view = await self.cog.format_response(
+            user=interaction.user,
+            text=text_content,
+            is_final=True,
+            identifier=self.identifier,
+            message_id=interaction.message.id,
+            initial_time_str=time_str,
+            view_state="main"
+        )
+        await interaction.response.edit_message(view=new_view)
 
-class OverflowButtonView(discord.ui.View):
-    def __init__(self, cog, identifier, cache, timeout: float = 3600.0):
-        super().__init__(timeout=timeout)
-        self.cog = cog
-        self.identifier = identifier
-        self.cache = cache
-
-    def update_layout_from_cache(self, message_id: int):
-        metadata = self.cache.get(message_id)
-        if metadata:
-            self.children[0].label = f"Context: {metadata.context_percent}"
-            self.children[1].label = f"Tokens: {metadata.token_format}"
-            if not metadata.thinking_process:
-                self.children[3].disabled = True
-
-    @discord.ui.button(label="Context: --%", style=discord.ButtonStyle.secondary, disabled=True, row=2)
-    async def context_stat(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass
-
-    @discord.ui.button(label="Tokens: --/--", style=discord.ButtonStyle.secondary, disabled=True, row=2)
-    async def token_stat(self, interaction: discord.Interaction, button: discord.ui.Button):
-        pass
-
-    @discord.ui.button(label="Report Response", style=discord.ButtonStyle.danger,
-                       emoji=discord.PartialEmoji.from_str(reportemoji), row=1)
-    async def report_response(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def report_callback(self, interaction: discord.Interaction):
         modal = ReportReasonModal(message_to_report=interaction.message)
         await interaction.response.send_modal(modal)
 
-    @discord.ui.button(label="Show Thinking Process", style=discord.ButtonStyle.secondary, row=1)
-    async def show_thinking(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def thinking_callback(self, interaction: discord.Interaction):
         metadata = self.cache.get(interaction.message.id)
         if metadata and metadata.thinking_process:
             thinking_text = metadata.thinking_process
@@ -342,30 +428,11 @@ class OverflowButtonView(discord.ui.View):
                 ephemeral=True
             )
 
-    @discord.ui.button(label="Back", emoji=discord.PartialEmoji.from_str(backemoji),
-                       style=discord.ButtonStyle.secondary, row=0)
-    async def back(self, interaction: discord.Interaction, button: discord.ui.Button):
-        metadata = self.cache.get(interaction.message.id)
-        time_str = metadata.response_time_str if metadata else "0.0s"
+    async def context_callback(self, interaction: discord.Interaction):
+        pass
 
-        main_view = MainResponseView(
-            cog=self.cog,
-            identifier=self.identifier,
-            message_id=interaction.message.id,
-            cache=self.cache,
-            initial_time_str=time_str
-        )
-        await interaction.response.edit_message(view=main_view)
-
-class ExpiredResponseView(discord.ui.View):
-    def __init__(self, timeout: float | None = None):
-        super().__init__(timeout=timeout)
-
-    @discord.ui.button(label="Report Response", style=discord.ButtonStyle.secondary,
-                       emoji=discord.PartialEmoji.from_str(reportemoji), row=0)
-    async def report_response(self, interaction: discord.Interaction, button: discord.ui.Button):
-        modal = ReportReasonModal(message_to_report=interaction.message)
-        await interaction.response.send_modal(modal)
+    async def token_callback(self, interaction: discord.Interaction):
+        pass
 
 class AICog(commands.Cog):
     # Convert AI steps into status update messages
@@ -377,8 +444,6 @@ class AICog(commands.Cog):
         self.message_history = {}
         self.last_activity = {}
         self.cooldowns = {}
-        self.loading_icon = twilightloading
-        self.loading_dot = loadingdot
         self.google_emoji = "GOOGLE"
 
         self.chat_locks = {}
@@ -400,7 +465,7 @@ class AICog(commands.Cog):
 
                 picked_respose = engine.get_next_unused_status(mode=mode)
                 try:
-                    await message.edit(content=f"## {self.loading_icon} {picked_respose}")
+                    await message.edit(content=f"## {twilightloading} {picked_respose}")
                 except discord.NotFound:
                     break
 
@@ -553,43 +618,33 @@ class AICog(commands.Cog):
 
         return "".join(new_lines)
 
-    def _format_response_payload(self, text, is_final=False, used_search=False):
+    async def format_response(
+        self,
+        user: discord.User | discord.Member,
+        text: str = "",
+        is_final=False,
+        identifier=None,
+        message_id=None,
+        initial_time_str="0.0s",
+        view_state="main"
+    ):
         text = self._replace_markdown_separators(text)
-
-        color = discord.Colour.from_rgb(*self.bot.accent_colour)
-        loading_prefix = self.loading_icon if not is_final else None
 
         if len(text) > 8000:
             text = text[:8000] + "\n\n*(Discord limits reached!)*"
 
-        content = None
-        embeds = []
-
-        if len(text) <= 2000:
-            content = f"## {loading_prefix} Just a sec...\n\n{text} {self.loading_dot}" if loading_prefix else text
-
-        elif len(text) <= 4000:
-            embed = discord.Embed(
-                description=f"## {loading_prefix} Just a sec...\n\n" + text + f"{self.loading_dot}" if loading_prefix else text,
-                colour=color)
-            embeds.append(embed)
-
-        elif len(text) <= 6000:
-            e1 = discord.Embed(
-                description=f"## {loading_prefix} Just a sec...\n\n" + text[:4000] + f"{self.loading_dot}" if loading_prefix else text[
-                    :4000], colour=color)
-            e2 = discord.Embed(description=text[4000:], colour=color)
-            embeds = [e1, e2]
-
-        else:
-            content = text[:2000]
-            if loading_prefix: content = f"## {loading_prefix} Just a sec...\n\n{content} {self.loading_dot}"
-
-            e1 = discord.Embed(description=text[2000:6000], colour=color)
-            e2 = discord.Embed(description=text[6000:], colour=color)
-            embeds = [e1, e2]
-
-        return content, embeds
+        view = ChatResponseView(
+            cog=self,
+            identifier=identifier,
+            message_id=message_id,
+            cache=self.response_cache,
+            user=user,
+            initial_time_str=initial_time_str,
+            view_state=view_state,
+            is_final=is_final,
+            text=text
+        )
+        return view
 
     async def _handle_attachments(self, attachments):
         uploaded_parts = []
@@ -839,9 +894,9 @@ class AICog(commands.Cog):
         # Message is for Twilight!, generate response
         if retry_message:
             queue_msg = retry_message
-            await queue_msg.edit(content=f"## {self.loading_icon} Just a sec...\n\n", view=None, embed=None)
+            await queue_msg.edit(content=f"## {twilightloading} Just a sec...\n\n", view=None, embed=None)
         else:
-            queue_msg = await message.reply(f"## {self.loading_icon} Just a sec...\n\n", mention_author=False)
+            queue_msg = await message.reply(f"## {twilightloading} Just a sec...\n\n", mention_author=False)
         stop_event = asyncio.Event()
         worker_task = asyncio.create_task(self._personality_worker(queue_msg, stop_event, mode=0))
 
@@ -888,7 +943,7 @@ class AICog(commands.Cog):
                         except Exception as e:
                             print(e)
 
-                        await queue_msg.edit(content=f"## {self.loading_icon} Analysing...")
+                        await queue_msg.edit(content=f"## {twilightloading} Analysing...")
                         stop_event = asyncio.Event()
                         worker_task = asyncio.create_task(self._personality_worker(queue_msg, stop_event, mode=3))
 
@@ -959,7 +1014,7 @@ class AICog(commands.Cog):
                                     except Exception:
                                         pass
 
-                                if current_time - last_thinking_update >= 1.5:
+                                if current_time - last_thinking_update >= 2:
                                     current_step = self._derive_thinking_step(full_thinking)
                                     if current_step != last_thinking_step:
                                         last_thinking_step = current_step
@@ -980,10 +1035,10 @@ class AICog(commands.Cog):
                                     except Exception:
                                         pass
 
-                                if current_time - last_update >= 1.5:
-                                    content, embeds = self._format_response_payload(full_content, is_final=False)
+                                if current_time - last_update >= 2:
+                                    view = await self.format_response(message.author, full_content, is_final=False)
                                     try:
-                                        await queue_msg.edit(content=content, embeds=embeds)
+                                        await queue_msg.edit(view=view)
                                     except discord.NotFound:
                                         break
                                     except discord.HTTPException:
@@ -1010,24 +1065,20 @@ class AICog(commands.Cog):
 
                             self._active_responses[identifier] = queue_msg.id
 
-                            view = MainResponseView(
-                                cog=self,
+                            view = await self.format_response(
+                                user=message.author,
+                                text=clean_display_text,
+                                is_final=True,
                                 identifier=identifier,
                                 message_id=queue_msg.id,
-                                cache=self.response_cache,
-                                initial_time_str=response_time_str
-                            )
-
-                            content, embeds = self._format_response_payload(
-                                clean_display_text,
-                                is_final=True,
-                                used_search=used_search
+                                initial_time_str=response_time_str,
+                                view_state="main"
                             )
 
                             try:
-                                await queue_msg.edit(content=content, embeds=embeds, view=view)
-                            except discord.HTTPException:
-                                await message.channel.send("Error: Response was too large to format properly.")
+                                await queue_msg.edit(content=None, view=view)
+                            except Exception as e:
+                                await message.channel.send(f"Error: Response was too large to format properly.\n{e}")
 
                             self.response_cache.set(
                                 message_id=queue_msg.id,
@@ -1036,15 +1087,16 @@ class AICog(commands.Cog):
                                 context=context_percent,
                                 tokens=token_format,
                                 channel_id=message.channel.id,
-                                thinking_process=extracted_thinking
+                                thinking_process=extracted_thinking,
+                                response_text=clean_display_text
                             )
                         break
 
                     except Exception as e:
-                        is_server_error = "500" in str(e) or "internal" in str(e).lower()
+                        is_server_error = "500" or "503" in str(e) or "internal" in str(e).lower()
 
                         if is_server_error and attempt < max_retries - 1:
-                            self.bot.logger.warning(f"Attempt {attempt + 1} failed with 500 error. Retrying in {retry_delay}s...")
+                            self.bot.logger.warning(f"Attempt {attempt + 1} failed with 500/503 error. Retrying in {retry_delay}s...")
                             await asyncio.sleep(retry_delay)
                             retry_delay *= 2
                             continue
@@ -1062,12 +1114,11 @@ class AICog(commands.Cog):
                             break
                         else:
                             await queue_msg.edit(content="I'm having trouble reaching the servers! This is usually a problem on Google's end. Please try again in a few seconds.")
-                            raise e
+                            return
 
 
             except Exception as e:
-
-                await queue_msg.edit(content=f"""Error: Google AI Studio is currently unavailable or encountered a problem. Please try again later.\n> If the error message says "500 Internal Server Error", it is an error on our AI Provider's end i.e. Google AI Studio. Google makes this error message notoriously vague on purpose - it happens seemingly at random, and it's impossible to know what even caused it. Please re-try after a few seconds.\nError Message:\n```{e}```""")
+                await queue_msg.edit(content=f"""Error: Google AI Studio is currently unavailable or encountered a problem. Please try again later.\n```{e}```""")
                 return
 
             if retry_message and len(self.message_history[identifier]) >= 2:
