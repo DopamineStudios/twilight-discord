@@ -5,6 +5,7 @@ from discord.ext import commands
 class DevUtils(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+
     @beacon_commands.command(name="ls", description="List all servers the bot is in.", permissions_preset="bot_owner")
     async def ls(self, interaction: discord.Interaction):
         guilds = self.bot.guilds
@@ -30,5 +31,6 @@ class DevUtils(commands.Cog):
             view=view,
             ephemeral=True
         )
+
 async def setup(bot):
     await bot.add_cog(DevUtils(bot))
