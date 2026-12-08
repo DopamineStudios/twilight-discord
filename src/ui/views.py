@@ -81,8 +81,11 @@ class ChatResponseView(PrivateLayoutView):
         container = discord.ui.Container()
         if not self.is_final:
             container.add_item(discord.ui.TextDisplay(f"## {config.TWILIGHT_LOADING} {self.loading_text}"))
+            if self.text:
+                container.add_item(discord.ui.TextDisplay(f"{self.text} {config.LOADING_DOT}"))
         else:
-            container.add_item(discord.ui.TextDisplay(self.text))
+            text = self.text if len(self.text) <= 3900 else f"{self.text[:3914]}... (Discord character limit reached, try asking Twilight to write a shorter response)"
+            container.add_item(discord.ui.TextDisplay(text))
             if self.view_state == "main":
                 btn_time = discord.ui.Button(label=f" {self.initial_time_str} ", style=discord.ButtonStyle.secondary, disabled=True, row=0)
                 btn_retry = discord.ui.Button(label="Retry", style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(config.RETRY_EMOJI), row=0)
