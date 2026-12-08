@@ -17,25 +17,25 @@ if not TOKEN:
     raise SystemExit("Set DISCORD_TOKEN in .env")
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", None)
-OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
 
 # AI Models & Configuration Settings (Configurable via Environment Variables)
-MAIN_MODEL = os.getenv("MAIN_MODEL", "gpt-4o")
-IMAGE_DESCRIBER_MODEL = os.getenv("IMAGE_DESCRIBER_MODEL", "gpt-4o")
+MAIN_MODEL = os.getenv("MAIN_MODEL")
+IMAGE_DESCRIBER_MODEL = os.getenv("IMAGE_DESCRIBER_MODEL")
 MAX_CONTEXT_TOKENS = int(os.getenv("MAX_CONTEXT_TOKENS", "64000"))
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
-MONITOR_PORT = int(os.getenv("MONITOR_PORT", "8080"))
+MONITOR_PORT = int(os.getenv("MONITOR_PORT", "6769"))
 
 # Discord Channel & UI Configuration
-REPORT_CHANNEL = int(os.getenv("REPORT_CHANNEL", "1516324617910878309"))
+REPORT_CHANNEL = int(os.getenv("REPORT_CHANNEL"))
 
 # Emojis
-REPORT_EMOJI = os.getenv("REPORT_EMOJI", "<:ReportEmoji:1516126283778756701>")
-THREE_DOT_EMOJI = os.getenv("THREE_DOT_EMOJI", "<:ThreedotEmoji:1516126288182644940>")
-RETRY_EMOJI = os.getenv("RETRY_EMOJI", "<:RetryEmoji:1516126285775245352>")
-BACK_EMOJI = os.getenv("BACK_EMOJI", "<:BackEmoji:1515286702787395724>")
-TWILIGHT_LOADING = os.getenv("TWILIGHT_LOADING", "<a:twilight_loading_icon:1516126476280398014>")
-LOADING_DOT = os.getenv("LOADING_DOT", "<a:loadingdot:1516126281719218297>")
+REPORT_EMOJI = os.getenv("REPORT_EMOJI")
+THREE_DOT_EMOJI = os.getenv("THREE_DOT_EMOJI")
+RETRY_EMOJI = os.getenv("RETRY_EMOJI")
+BACK_EMOJI = os.getenv("BACK_EMOJI")
+TWILIGHT_LOADING = os.getenv("TWILIGHT_LOADING")
+LOADING_DOT = os.getenv("LOADING_DOT")
 
 # Base directory & System Prompts
 BASE_DIR = Path(__file__).resolve().parent
