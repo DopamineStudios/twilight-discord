@@ -19,7 +19,8 @@ class AICog(commands.Cog):
         identifier=None,
         message_id=None,
         initial_time_str="0.0s",
-        view_state="main"
+        view_state="main",
+        loading_text="Just a sec..."
     ):
         text = self.ai_service._replace_markdown_separators(text)
         if len(text) > 8000:
@@ -34,7 +35,8 @@ class AICog(commands.Cog):
             initial_time_str=initial_time_str,
             view_state=view_state,
             is_final=is_final,
-            text=text
+            text=text,
+            loading_text=loading_text
         )
         return view
 
