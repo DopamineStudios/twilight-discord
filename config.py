@@ -24,7 +24,9 @@ MAIN_MODEL = os.getenv("MAIN_MODEL")
 IMAGE_DESCRIBER_MODEL = os.getenv("IMAGE_DESCRIBER_MODEL")
 MAX_CONTEXT_TOKENS = int(os.getenv("MAX_CONTEXT_TOKENS", "64000"))
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
-MONITOR_PORT = int(os.getenv("MONITOR_PORT", "6769"))
+
+# Heartbeat & Monitoring Configuration
+HEARTBEAT_URL = os.getenv("HEARTBEAT_URL")
 
 # Discord Channel & UI Configuration
 REPORT_CHANNEL = int(os.getenv("REPORT_CHANNEL"))
