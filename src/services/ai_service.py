@@ -133,14 +133,14 @@ class AIService:
             try:
                 if m_type == "user":
                     user = guild.get_member(int(m_id)) or await guild.fetch_member(int(m_id))
-                    user_mention_type = "You, i.e. Twilight" if user == self.bot.user else "A Discord Bot" if user.bot else "A Normal Non-Bot Discord User"
-                    replacement = f"@{user.display_name} ({user_mention_type})" if user else text[start:end]
+                    user_mention_type = "you, i.e. Twilight" if user == self.bot.user else "a Discord Bot" if user.bot else "a Normal Non-Bot Discord User"
+                    replacement = f"@{user.display_name} [User is using the Discord @ mention feature to mention {user_mention_type}]" if user else text[start:end]
                 elif m_type == "channel":
                     channel = guild.get_channel(int(m_id)) or await guild.fetch_channel(int(m_id))
-                    replacement = f"#{channel.name}" if channel else text[start:end]
+                    replacement = f"#{channel.name} [User is using the Discord @ mention feature to mention a Discord channel]" if channel else text[start:end]
                 elif m_type == "role":
                     role = guild.get_role(int(m_id)) or await guild.fetch_role(int(m_id))
-                    replacement = f"@{role.name}" if role else text[start:end]
+                    replacement = f"@{role.name} [User is using the Discord @ mention feature to mention a Discord role]" if role else text[start:end]
             except Exception:
                 replacement = text[start:end]
             new_text += replacement
