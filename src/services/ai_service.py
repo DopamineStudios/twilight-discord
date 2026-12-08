@@ -316,7 +316,8 @@ class AIService:
             response = await self.client.chat.completions.create(
                 model=config.MAIN_MODEL,
                 messages=messages_payload,
-                stream=True
+                stream=True,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}}
             )
 
             first_chunk_received = False
