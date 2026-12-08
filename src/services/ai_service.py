@@ -133,8 +133,8 @@ class AIService:
             try:
                 if m_type == "user":
                     user = guild.get_member(int(m_id)) or await guild.fetch_member(int(m_id))
-                    user_mention_type = "you, i.e. Twilight" if user == self.bot.user else "a Discord Bot" if user.bot else "a Normal Non-Bot Discord User"
-                    replacement = f"@{user.display_name} [User is using the Discord @ mention feature to mention {user_mention_type}]" if user else text[start:end]
+                    user_mention_type = "you, i.e. Twilight." if user == self.bot.user else "a Discord Bot" if user.bot else "a Normal Non-Bot Discord User"
+                    replacement = f"@{'Twilight' if user == self.bot.user else user.display_name} [User is using the Discord @ mention feature to mention {user_mention_type}]" if user else text[start:end]
                 elif m_type == "channel":
                     channel = guild.get_channel(int(m_id)) or await guild.fetch_channel(int(m_id))
                     replacement = f"#{channel.name} [User is using the Discord @ mention feature to mention a Discord channel]" if channel else text[start:end]
@@ -216,7 +216,7 @@ class AIService:
             ref_msg = message.reference.resolved
             quoted_content = await self._replace_mentions(ref_msg.content, message.guild)
             ref_time = ref_msg.created_at.astimezone(timezone.utc).strftime("%H:%M on %d %B %Y")
-            prompt = f"CONTEXT (Replying to message from {ref_msg.author.display_name} at {ref_time}):\n--- QUOTE ---\n{quoted_content}\n--- END ---\n\n{prompt}"
+            prompt = f"CONTEXT (Replying to message from {'YOU' if ref_msg.author == self.bot.user else ref_msg.author.display_name} at {ref_time}):\n--- QUOTE ---\n{quoted_content}\n--- END ---\n\n{prompt}"
 
         if not prompt and not message.attachments:
             return
@@ -299,10 +299,10 @@ class AIService:
 
             formatted_time = now_utc.strftime("%d %B %Y, %H:%M UTC")
             time_prompt = f"It is currently {formatted_time}."
-            linethree = f"\n3. We are in Discord server {message.guild.name}, {message.guild.member_count} members." if message.guild else "3. We are in DMs."
+            linethree = f"\n2. We are in a Discord server called {message.guild.name}, with {message.guild.member_count} members." if message.guild else "3. We are in DMs."
             system_instruction = (
                 self.system_prompt
-                + f"\n\nSystem Info:\n1. {time_prompt}\n2. Model: **OpenAI Compatible Model**.{linethree}"
+                + f"\n\nSystem Info:\n1. {time_prompt}{linethree}"
             )
 
             messages_payload = [{"role": "system", "content": system_instruction}]
