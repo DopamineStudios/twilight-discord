@@ -1,6 +1,6 @@
-# Twilight
+# Twilight Discord
 
-Twilight is a free, open-source Discord AI chatbot built to feel fast, capable, and approachable, powered by **Twilight API** (our AI API service) and compatible with any other OpenAI-compatible provider, built on the [Dopamine Framework](https://framework.dopaminestudios.in/). No strings attached.
+Twilight Discord is the free, open-source Discord AI chatbot for accessing Twilight AI inside Discord, built to feel fast, capable, and approachable, powered by [**Twilight API**](https://github.com/DopamineStudios/twilight-api) (our AI API service) and compatible with any other OpenAI-compatible provider, built on the [Dopamine Framework](https://framework.dopaminestudios.in/).
 
 A **Dopamine Studios** Project.
 
@@ -11,6 +11,35 @@ A **Dopamine Studios** Project.
 Add Twilight to your server or start a DM from the [official website](https://twilight.dopaminestudios.in/).
 
 Questions, suggestions, or issues? Join the support server [here](https://discord.gg/xT4RVAADeU).
+
+---
+
+## Quick Setup
+
+Follow these steps to set up and run Twilight Discord locally:
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/DopamineStudios/twilight-discord.git
+   cd twilight-discord
+   ```
+
+2. **Configure environment variables:**
+   Copy [`.env.example`](.env.example:1) to `.env` and configure your credentials:
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and set your `DISCORD_TOKEN` (and adjust any optional AI or model settings if needed).
+
+3. **Install dependencies (using [`uv`](pyproject.toml:19)):**
+   ```bash
+   uv sync
+   ```
+
+4. **Run the bot:**
+   ```bash
+   uv run python3 main.py
+   ```
 
 ---
 
@@ -71,7 +100,7 @@ It reads reply context, so quoting a message gives her useful background. Attach
 
 ## History
 
-Twilight is Dopamine Studios second try at a Discord AI chatbot. The first one was with Dopamine, but local LLMs weren't good enough back then. Twilight was created as the cloud AI chatbot, but now that local AI is good enough, it has been migrated to a local model through twilight-api.
+Twilight is Dopamine Studios second try at a Discord AI chatbot. The first one was with Dopamine, but local LLMs weren't good enough back then. Twilight was created as the cloud AI chatbot, but now that local AI is good enough, it has been migrated to a local model through Twilight API.
 
 ## License
 
