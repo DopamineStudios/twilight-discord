@@ -34,7 +34,11 @@ class CacheService:
             thinking_process=thinking_process,
             response_text=response_text
         )
-        asyncio.create_task(self._track_expiry(message_id))
+        try:
+            loop = asyncio.get_running_loop()
+            loop.create_task(self._track_expiry(message_id))
+        except RuntimeError:
+            pass
 
     def get(self, message_id: int) -> ResponseMetadata | None:
         metadata = self._cache.get(message_id)
