@@ -1,6 +1,9 @@
-import pytest
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import MagicMock
+
+import discord
+
 from src.services.ai_service import AIService, MD_SEPARATOR
+
 
 def test_replace_markdown_separators():
     ai = AIService(bot=MagicMock(), cache_service=MagicMock(), media_service=MagicMock())
@@ -43,3 +46,36 @@ def test_estimate_tokens():
     ]
     tokens = ai._estimate_tokens(messages)
     assert tokens == 4 # 16 chars / 4
+
+def test_truncate_text():
+    ai = AIService(bot=MagicMock(), cache_service=MagicMock(), media_service=MagicMock())
+    short_text = "Hello"
+    assert ai._truncate_text(short_text, 500) == "Hello"
+
+    long_text = "A" * 600
+    truncated = ai._truncate_text(long_text, 500)
+    assert len(truncated) < 500
+    assert "...[truncated]..." in truncated
+
+def test_extract_embed_texts():
+    ai = AIService(bot=MagicMock(), cache_service=MagicMock(), media_service=MagicMock())
+    embed = MagicMock()
+    embed.title = "Embed Title"
+    embed.description = "Embed Description"
+    embed.author.name = "Author Name"
+    embed.footer.text = "Footer Text"
+    embed.fields = []
+    
+    texts = ai._extract_embed_texts([embed])
+    assert len(texts) == 1
+    assert "Embed Title" in texts[0]
+    assert "Embed Description" in texts[0]
+
+def test_extract_component_texts():
+    ai = AIService(bot=MagicMock(), cache_service=MagicMock(), media_service=MagicMock())
+    comp = MagicMock(spec=discord.TextDisplay)
+    comp.content = "Component V2 TextDisplay Content"
+    
+    texts = ai._extract_component_texts([comp])
+    assert len(texts) == 1
+    assert texts[0] == "Component V2 TextDisplay Content"

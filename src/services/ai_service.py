@@ -1,12 +1,14 @@
-import time
-import re
 import asyncio
 import functools
+import re
+import time
+from datetime import datetime, timezone
+
 import discord
 from openai import AsyncOpenAI
-from datetime import datetime, timezone
-from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
+
 import config
+from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
 
 MD_SEPARATOR = "𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖"
 THINKING_REGEX = re.compile(r"<think>(.*?)</think>", re.DOTALL)
@@ -117,6 +119,53 @@ class AIService:
                     return f"Processing {header}..."
         return "Thinking..."
 
+    def _truncate_text(self, text: str, max_len: int = 500) -> str:
+        if not text or len(text) <= max_len:
+            return text
+        indicator = "\n...[truncated]...\n"
+        target_len = max_len - len(indicator)
+        if target_len <= 0:
+            return text[:max_len]
+        half = target_len // 2
+        return text[:half] + indicator + text[-half:]
+
+    def _extract_embed_texts(self, embeds: list) -> list[str]:
+        texts = []
+        if not embeds:
+            return texts
+        for embed in embeds:
+            parts = []
+            if embed.title:
+                parts.append(embed.title)
+            if embed.description:
+                parts.append(embed.description)
+            if embed.author and embed.author.name:
+                parts.append(embed.author.name)
+            if embed.footer and embed.footer.text:
+                parts.append(embed.footer.text)
+            for field in embed.fields:
+                if field.name:
+                    parts.append(field.name)
+                if field.value:
+                    parts.append(field.value)
+            if parts:
+                embed_text = " ".join(parts)
+                texts.append(self._truncate_text(embed_text, 500))
+        return texts
+
+    def _extract_component_texts(self, components) -> list[str]:
+        texts = []
+        if not components:
+            return texts
+        for comp in components:
+            if isinstance(comp, discord.TextDisplay) and getattr(comp, 'content', None):
+                texts.append(self._truncate_text(comp.content, 500))
+            elif hasattr(comp, 'children') and comp.children:
+                texts.extend(self._extract_component_texts(comp.children))
+            elif hasattr(comp, 'accessory') and comp.accessory:
+                texts.extend(self._extract_component_texts([comp.accessory]))
+        return texts
+
     async def _replace_mentions(self, text, guild):
         if not guild:
             return text
@@ -214,7 +263,21 @@ class AIService:
         now_utc = datetime.now(timezone.utc)
         message_timestamp = now_utc.strftime("%H:%M on %d %B %Y")
         identifier = message.channel.id if is_dm else message.guild.id
-        prompt = await self._replace_mentions(message.content, message.guild)
+
+        msg_parts = []
+        content_text = await self._replace_mentions(message.content, message.guild) if message.content else ""
+        if content_text:
+            msg_parts.append(content_text)
+
+        embed_texts = self._extract_embed_texts(message.embeds)
+        if embed_texts:
+            msg_parts.extend(embed_texts)
+
+        comp_texts = self._extract_component_texts(message.components)
+        if comp_texts:
+            msg_parts.extend(comp_texts)
+
+        base_prompt = "\n".join(msg_parts).strip()
 
         channel_name = self.bot.get_channel(message.channel.id) or await self.bot.fetch_channel(message.channel.id)
         author_display_name = message.author.display_name
@@ -228,13 +291,34 @@ class AIService:
                     self.bot.logger.error(f"Error fetching member {message.author.id}: {e}", exc_info=True)
                 pass
 
-        prompt = f"USER's PROMPT (User with the name: {author_display_name}, sent at {message_timestamp} in channel {channel_name}): {prompt.strip()}\nEND OF USER PROMPT"
+        author_label = 'YOU' if message.author == self.bot.user else author_display_name
+        prompt = f"USER's PROMPT (User with the name: {author_label}, sent at {message_timestamp} in channel {channel_name}): {base_prompt}\nEND OF USER PROMPT"
 
-        if message.reference and message.reference.resolved:
+        if message.reference:
             ref_msg = message.reference.resolved
-            quoted_content = await self._replace_mentions(ref_msg.content, message.guild)
-            ref_time = ref_msg.created_at.astimezone(timezone.utc).strftime("%H:%M on %d %B %Y")
-            prompt = f"CONTEXT (Replying to message from {'YOU' if ref_msg.author == self.bot.user else ref_msg.author.display_name} at {ref_time}):\n--- QUOTE ---\n{quoted_content}\n--- END ---\n\n{prompt}"
+            if not ref_msg and message.reference.message_id:
+                try:
+                    ref_msg = await message.channel.fetch_message(message.reference.message_id)
+                except Exception:
+                    pass
+            if ref_msg:
+                quoted_parts = []
+                if ref_msg.content:
+                    quoted_parts.append(await self._replace_mentions(ref_msg.content, message.guild))
+
+                ref_embed_texts = self._extract_embed_texts(ref_msg.embeds)
+                if ref_embed_texts:
+                    quoted_parts.extend(ref_embed_texts)
+
+                ref_comp_texts = self._extract_component_texts(ref_msg.components)
+                if ref_comp_texts:
+                    quoted_parts.extend(ref_comp_texts)
+
+                combined_quote = "\n".join(quoted_parts).strip()
+                quoted_content = self._truncate_text(combined_quote, 500)
+                ref_time = ref_msg.created_at.astimezone(timezone.utc).strftime("%H:%M on %d %B %Y")
+                ref_author_label = 'YOU' if ref_msg.author == self.bot.user else ref_msg.author.display_name
+                prompt = f"CONTEXT (Replying to message from {ref_author_label} at {ref_time}):\n--- QUOTE ---\n{quoted_content}\n--- END ---\n\n{prompt}"
 
         if not prompt and not message.attachments:
             return
