@@ -141,7 +141,9 @@ class AIService:
                 elif m_type == "role":
                     role = guild.get_role(int(m_id)) or await guild.fetch_role(int(m_id))
                     replacement = f"@{role.name} [User is using the Discord @ mention feature to mention a Discord role]" if role else text[start:end]
-            except Exception:
+            except Exception as e:
+                if hasattr(self.bot, 'logger') and self.bot.logger:
+                    self.bot.logger.error(f"Error replacing mention: {e}", exc_info=True)
                 replacement = text[start:end]
             new_text += replacement
             last_idx = end
@@ -155,6 +157,20 @@ class AIService:
         calculated_percentage = (total_tokens / max_context) * 100
         context_percent = f"{min(100, calculated_percentage):.1f}%"
         return token_format, context_percent
+
+    def _estimate_tokens(self, messages: list) -> int:
+        total_chars = 0
+        for msg in messages:
+            content = msg.get("content", "")
+            if isinstance(content, str):
+                total_chars += len(content)
+            elif isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and "text" in part:
+                        total_chars += len(part["text"])
+                    elif isinstance(part, str):
+                        total_chars += len(part)
+        return total_chars // 4
 
     async def _personality_worker(self, message: discord.Message, stop_event: asyncio.Event, cog, identifier, user, mode: int = 0):
         engine = StatusEngine()
@@ -207,7 +223,9 @@ class AIService:
                 member = message.guild.get_member(message.author.id) or await message.guild.fetch_member(message.author.id)
                 if member:
                     author_display_name = member.display_name
-            except Exception:
+            except Exception as e:
+                if hasattr(self.bot, 'logger') and self.bot.logger:
+                    self.bot.logger.error(f"Error fetching member {message.author.id}: {e}", exc_info=True)
                 pass
 
         prompt = f"USER's PROMPT (User: {author_display_name}, sent at {message_timestamp} in channel {channel_name}): {prompt.strip()}\nEND OF USER PROMPT"
@@ -279,7 +297,9 @@ class AIService:
                 stop_event.set()
                 try:
                     await worker_task
-                except Exception:
+                except Exception as e:
+                    if hasattr(self.bot, 'logger') and self.bot.logger:
+                        self.bot.logger.error(f"Error awaiting worker task for attachments: {e}", exc_info=True)
                     pass
                 
                 analysing_view = await cog.format_response(
@@ -309,6 +329,35 @@ class AIService:
             if identifier in self.message_history:
                 messages_payload.extend(self.message_history[identifier])
             messages_payload.append(new_user_message)
+
+            max_tokens = getattr(config, "MAX_CONTEXT_TOKENS", 64000)
+            safety_limit = max_tokens - 2000 if max_tokens > 4000 else max_tokens - 256
+            if safety_limit < 512:
+                safety_limit = max_tokens
+
+            while identifier in self.message_history and self.message_history[identifier]:
+                test_payload = [{"role": "system", "content": system_instruction}]
+                test_payload.extend(self.message_history[identifier])
+                test_payload.append(new_user_message)
+                if self._estimate_tokens(test_payload) <= safety_limit:
+                    break
+                self.message_history[identifier].pop(0)
+                if len(self.message_history[identifier]) > 0 and self.message_history[identifier][0].get("role") == "assistant":
+                    self.message_history[identifier].pop(0)
+
+            messages_payload = [{"role": "system", "content": system_instruction}]
+            if identifier in self.message_history:
+                messages_payload.extend(self.message_history[identifier])
+            messages_payload.append(new_user_message)
+
+            while self._estimate_tokens(messages_payload) > max_tokens and len(new_user_message["content"]) > 100:
+                if isinstance(new_user_message["content"], str):
+                    new_user_message["content"] = new_user_message["content"][:-500]
+                elif isinstance(new_user_message["content"], list):
+                    for part in new_user_message["content"]:
+                        if isinstance(part, dict) and "text" in part:
+                            part["text"] = part["text"][:-500]
+                messages_payload[-1] = new_user_message
 
             full_content = ""
             full_thinking = ""
@@ -343,7 +392,9 @@ class AIService:
                         stop_event.set()
                         try:
                             await worker_task
-                        except Exception:
+                        except Exception as e:
+                            if hasattr(self.bot, 'logger') and self.bot.logger:
+                                self.bot.logger.error(f"Error awaiting worker task (thinking): {e}", exc_info=True)
                             pass
                     if current_time - last_thinking_update >= 2:
                         current_step = self._derive_thinking_step(full_thinking)
@@ -361,7 +412,9 @@ class AIService:
                                 )
                                 try:
                                     await queue_msg.edit(view=view)
-                                except Exception:
+                                except Exception as e:
+                                    if hasattr(self.bot, 'logger') and self.bot.logger:
+                                        self.bot.logger.error(f"Error editing message view (thinking): {e}", exc_info=True)
                                     pass
                         last_thinking_update = current_time
                 elif full_content.strip():
@@ -370,7 +423,9 @@ class AIService:
                         stop_event.set()
                         try:
                             await worker_task
-                        except Exception:
+                        except Exception as e:
+                            if hasattr(self.bot, 'logger') and self.bot.logger:
+                                self.bot.logger.error(f"Error awaiting worker task (first chunk): {e}", exc_info=True)
                             pass
                     if current_time - last_update >= 2:
                         if cog and hasattr(cog, "format_response"):
@@ -384,7 +439,9 @@ class AIService:
                             )
                             try:
                                 await queue_msg.edit(view=view)
-                            except Exception:
+                            except Exception as e:
+                                if hasattr(self.bot, 'logger') and self.bot.logger:
+                                    self.bot.logger.error(f"Error editing message view (streaming): {e}", exc_info=True)
                                 pass
                         last_update = current_time
 
@@ -437,9 +494,25 @@ class AIService:
             self.cooldowns[identifier] = (time.time(), (generation_time * 0.3) + 10.5)
 
         except Exception as e:
+            if hasattr(self.bot, 'logger') and self.bot.logger:
+                self.bot.logger.error(f"Error processing AI request: {e}", exc_info=True)
             try:
-                await queue_msg.edit(content=f"Error processing AI request: ```{e}```", view=None)
-            except Exception:
+                error_text = f"Error processing AI request: ```{e}```"
+                if cog and hasattr(cog, "format_response"):
+                    error_view = await cog.format_response(
+                        user=message.author,
+                        text=error_text,
+                        is_final=True,
+                        identifier=identifier,
+                        message_id=queue_msg.id,
+                        view_state="expired"
+                    )
+                    await queue_msg.edit(content=None, view=error_view, embed=None)
+                else:
+                    await queue_msg.edit(content=None, view=None, embed=None)
+            except Exception as inner_e:
+                if hasattr(self.bot, 'logger') and self.bot.logger:
+                    self.bot.logger.error(f"Error updating error message in chat: {inner_e}", exc_info=True)
                 pass
         finally:
             chat_lock.release()

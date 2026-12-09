@@ -74,7 +74,9 @@ class CacheService:
             pass
         except discord.Forbidden:
             pass
-        except Exception:
+        except Exception as e:
+            if hasattr(self.bot, 'logger') and self.bot.logger:
+                self.bot.logger.error(f"Error tracking cache expiry for message {message_id}: {e}", exc_info=True)
             pass
         finally:
             self.delete(message_id)
