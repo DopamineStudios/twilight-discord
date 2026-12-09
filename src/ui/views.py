@@ -1,8 +1,12 @@
-import discord
 import io
-from datetime import datetime, timezone, time
+import time
+from datetime import datetime, timezone
+
+import discord
 from beacon import PrivateLayoutView
+
 import config
+
 
 class ReportReasonModal(discord.ui.Modal, title="Report Response"):
     reason = discord.ui.TextInput(
