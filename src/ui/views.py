@@ -82,7 +82,9 @@ class ChatResponseView(PrivateLayoutView):
         if not self.is_final:
             container.add_item(discord.ui.TextDisplay(f"## {config.TWILIGHT_LOADING} {self.loading_text}"))
             if self.text:
-                container.add_item(discord.ui.TextDisplay(f"{self.text} {config.LOADING_DOT}"))
+                text = self.text if len(
+                    self.text) <= 3900 else f"{self.text[:3800]}... (Discord character limit reached, try asking Twilight to write a shorter response)"
+                container.add_item(discord.ui.TextDisplay(f"{text} {config.LOADING_DOT}"))
         else:
             text = self.text if len(self.text) <= 3900 else f"{self.text[:3914]}... (Discord character limit reached, try asking Twilight to write a shorter response)"
             container.add_item(discord.ui.TextDisplay(text))
