@@ -12,7 +12,7 @@ class StatusCog(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def change_status(self):
-        activity_name = f"DM or @ Mention me | {len(self.bot.guilds)} Servers"
+        activity_name = f"✨️ DM or @ Mention me | {len(self.bot.guilds)} Servers"
 
         await self.bot.change_presence(
             activity=discord.CustomActivity(name=activity_name)
