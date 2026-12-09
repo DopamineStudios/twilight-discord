@@ -41,14 +41,6 @@ intents.dm_messages = True
 
 allowed_mentions = discord.AllowedMentions(replied_user=False)
 
-async def on_shard_ready(shard_id: int):
-    total_shards = bot.shard_count or len(bot.shards)
-    activity_name = f"✨ DM or Mention me {shard_id}/{total_shards}"
-    await bot.change_presence(
-        activity=discord.Streaming(name=activity_name, url="https://www.twitch.tv/dopaminediscordbot"),
-        shard_id=shard_id
-    )
-
 bot = BeaconAutoShardedBot(
     command_prefix="!",
     intents=intents,
@@ -56,7 +48,6 @@ bot = BeaconAutoShardedBot(
     allowed_mentions=allowed_mentions,
     version_file="VERSION.txt",
     accent_colour=discord.Colour(0xbd6869),
-    on_shard_ready_callback=on_shard_ready,
     cogs_path="src/cogs",
 )
 
