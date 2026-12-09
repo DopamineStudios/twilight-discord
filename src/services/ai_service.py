@@ -228,7 +228,7 @@ class AIService:
                     self.bot.logger.error(f"Error fetching member {message.author.id}: {e}", exc_info=True)
                 pass
 
-        prompt = f"USER's PROMPT (User: {author_display_name}, sent at {message_timestamp} in channel {channel_name}): {prompt.strip()}\nEND OF USER PROMPT"
+        prompt = f"USER's PROMPT (User with the name: {author_display_name}, sent at {message_timestamp} in channel {channel_name}): {prompt.strip()}\nEND OF USER PROMPT"
 
         if message.reference and message.reference.resolved:
             ref_msg = message.reference.resolved
@@ -322,7 +322,7 @@ class AIService:
             linethree = f"\n2. We are in a Discord server called {message.guild.name}, with {message.guild.member_count} members." if message.guild else "3. We are in DMs."
             system_instruction = (
                 self.system_prompt
-                + f"\n\nSystem Info:\n1. {time_prompt}{linethree}"
+                + f"\n\nSystem Info:\n1. {time_prompt}{linethree}\n3. YOUR NAME IS TWILIGHT."
             )
 
             messages_payload = [{"role": "system", "content": system_instruction}]
