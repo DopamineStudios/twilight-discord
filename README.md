@@ -40,8 +40,8 @@ Follow these steps to set up and run Twilight Discord locally:
    ```bash
    uv run python3 main.py
    ```
-
--# The project and its instructions have been built and tested for Linux. If using a Microslop Winshit operating system, please don't bother us with any issues you may face; they will be ignored and deleted.
+   
+<small> NOTE: The project and its instructions have been built and tested for Linux. If using a Microslop Winshit operating system, please don't bother us with any issues you may face; they will be ignored and deleted.
 
 ---
 
