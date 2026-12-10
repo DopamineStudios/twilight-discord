@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, AsyncMock
 
 import pytest
 
-from src.ui.views import ChatResponseView, ReportReasonModal
+from src.ui.views import ChatResponseView, ReportModal
 
 
 def test_chat_response_view_initialization(mock_author):
@@ -24,13 +24,20 @@ def test_chat_response_view_initialization(mock_author):
     assert view.view_state == "main"
 
 @pytest.mark.asyncio
-async def test_report_reason_modal():
+async def test_report_modal():
     message = MagicMock()
     message.content = "Bad message"
     message.jump_url = "https://discord.com/channels/1/2/3"
 
-    modal = ReportReasonModal(message_to_report=message)
+    cog = MagicMock()
+    cog.ai_service.extract_full_message_context = AsyncMock(return_value="Full untruncated context")
+
+    modal = ReportModal(cog=cog, message_to_report=message)
+    modal.reason._value = "Inappropriate content"
     interaction = MagicMock()
+    interaction.user = MagicMock()
+    interaction.channel.mention = "#general"
+    interaction.guild = True
     interaction.response.send_message = AsyncMock()
 
     mock_channel = MagicMock()
@@ -42,13 +49,20 @@ async def test_report_reason_modal():
     mock_channel.send.assert_called_once()
 
 @pytest.mark.asyncio
-async def test_report_reason_modal_missing_channel():
+async def test_report_modal_missing_channel():
     message = MagicMock()
     message.content = "A" * 1200  # test truncation > 1000
     message.jump_url = "https://discord.com/channels/1/2/3"
 
-    modal = ReportReasonModal(message_to_report=message)
+    cog = MagicMock()
+    cog.ai_service.extract_full_message_context = AsyncMock(return_value="Full untruncated context")
+
+    modal = ReportModal(cog=cog, message_to_report=message)
+    modal.reason._value = "Test reason"
     interaction = MagicMock()
+    interaction.user = MagicMock()
+    interaction.channel = MagicMock()
+    interaction.guild = None
     interaction.response.send_message = AsyncMock()
     interaction.client.get_channel = MagicMock(return_value=None)
     interaction.client.fetch_channel = AsyncMock(return_value=None)
@@ -94,11 +108,6 @@ async def test_chat_response_view_callbacks(mock_author):
     interaction.response.edit_message.reset_mock()
     await view.back_callback(interaction)
     interaction.response.edit_message.assert_called_once()
-
-    # Test report callback
-    interaction.response.send_modal = AsyncMock()
-    await view.report_callback(interaction)
-    interaction.response.send_modal.assert_called_once()
 
     # Test thinking callback (short text)
     interaction.response.send_message = AsyncMock()

@@ -1,6 +1,5 @@
 import io
 import time
-from datetime import datetime, timezone
 
 import discord
 from beacon import PrivateLayoutView
@@ -8,7 +7,22 @@ from beacon import PrivateLayoutView
 import config
 
 
-class ReportReasonModal(discord.ui.Modal, title="Report Response"):
+class ReportContainerView(PrivateLayoutView):
+    def __init__(self, reporter):
+        super().__init__(user=reporter)
+
+    def build_layout(self, reporter, channel_context, reason, filename="response_context.txt"):
+        container = discord.ui.Container()
+        container.add_item(discord.ui.TextDisplay("## Response Report Received"))
+        container.add_item(discord.ui.Separator())
+        container.add_item(discord.ui.TextDisplay(f"**Reported By:** {reporter.mention} ({reporter.id})"))
+        container.add_item(discord.ui.TextDisplay(f"**Channel Context:** {channel_context}"))
+        container.add_item(discord.ui.TextDisplay(f"**Reason Provided:** {reason}"))
+        container.add_item(discord.ui.File(media=f"attachment://{filename}"))
+        self.add_item(container)
+
+
+class ReportModal(discord.ui.Modal, title="Report Response"):
     reason = discord.ui.TextInput(
         label="Reason for report",
         style=discord.TextStyle.long,
@@ -17,8 +31,9 @@ class ReportReasonModal(discord.ui.Modal, title="Report Response"):
         max_length=1000
     )
 
-    def __init__(self, message_to_report: discord.Message):
+    def __init__(self, cog, message_to_report: discord.Message):
         super().__init__()
+        self.cog = cog
         self.message_to_report = message_to_report
 
     async def on_submit(self, interaction: discord.Interaction):
@@ -32,24 +47,19 @@ class ReportReasonModal(discord.ui.Modal, title="Report Response"):
             return
 
         reporter = interaction.user
-        original_content = self.message_to_report.content or "*(No text content)*"
+        full_context = await self.cog.ai_service.extract_full_message_context(self.message_to_report)
+        file_stream = io.BytesIO(full_context.encode('utf-8'))
+        discord_file = discord.File(fp=file_stream, filename="response_context.txt")
 
-        embed = discord.Embed(
-            title="Response Report Received",
-            colour=discord.Colour.red(),
-            timestamp=datetime.now(timezone.utc)
+        view = ReportContainerView(reporter=reporter)
+        view.build_layout(
+            reporter=reporter,
+            channel_context=interaction.channel.mention if interaction.guild else 'DMs',
+            reason=self.reason.value,
+            filename="response_context.txt"
         )
-        embed.add_field(name="Reported By", value=f"{reporter.mention} ({reporter.id})", inline=True)
-        embed.add_field(name="Channel Context", value=f"{interaction.channel.mention if interaction.guild else 'DMs'}", inline=True)
-        embed.add_field(name="Reason Provided", value=self.reason.value, inline=False)
 
-        if len(original_content) > 1000:
-            original_content = original_content[:1000] + "...\n*(Truncated)*"
-
-        embed.add_field(name="Original Response Text Fragment", value=f"```text\n{original_content}\n```", inline=False)
-        embed.add_field(name="Jump to Message", value=f"[Click Here]({self.message_to_report.jump_url})", inline=False)
-
-        await report_channel.send(embed=embed)
+        await report_channel.send(view=view, file=discord_file)
 
 
 class ChatResponseView(PrivateLayoutView):
@@ -115,29 +125,21 @@ class ChatResponseView(PrivateLayoutView):
                 btn_back = discord.ui.Button(label="Back", emoji=discord.PartialEmoji.from_str(config.BACK_EMOJI), style=discord.ButtonStyle.secondary, row=0)
                 btn_back.callback = self.back_callback
 
-                btn_report = discord.ui.Button(label="Report Response", style=discord.ButtonStyle.danger, emoji=discord.PartialEmoji.from_str(config.REPORT_EMOJI), row=1)
-                btn_report.callback = self.report_callback
-
-                btn_thinking = discord.ui.Button(label="Show Thinking Process", style=discord.ButtonStyle.secondary, row=1, disabled=not has_thinking)
+                btn_thinking = discord.ui.Button(label="Show Thinking Process", style=discord.ButtonStyle.secondary, row=0, disabled=not has_thinking)
                 btn_thinking.callback = self.thinking_callback
 
-                btn_context = discord.ui.Button(label=ctx_label, style=discord.ButtonStyle.secondary, disabled=True, row=2)
-                btn_tokens = discord.ui.Button(label=tok_label, style=discord.ButtonStyle.secondary, disabled=True, row=2)
+                btn_context = discord.ui.Button(label=ctx_label, style=discord.ButtonStyle.secondary, disabled=True, row=1)
+                btn_tokens = discord.ui.Button(label=tok_label, style=discord.ButtonStyle.secondary, disabled=True, row=1)
 
                 row = discord.ui.ActionRow()
                 row.add_item(btn_back)
-                row.add_item(btn_report)
                 row.add_item(btn_thinking)
                 row.add_item(btn_context)
                 row.add_item(btn_tokens)
                 container.add_item(row)
 
             elif self.view_state == "expired":
-                btn_report = discord.ui.Button(label="Report Response", style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(config.REPORT_EMOJI), row=0)
-                btn_report.callback = self.report_callback
-                row = discord.ui.ActionRow()
-                row.add_item(btn_report)
-                container.add_item(row)
+                pass
 
         self.add_item(container)
 
@@ -194,10 +196,6 @@ class ChatResponseView(PrivateLayoutView):
             view_state="main"
         )
         await interaction.response.edit_message(view=new_view)
-
-    async def report_callback(self, interaction: discord.Interaction):
-        modal = ReportReasonModal(message_to_report=interaction.message)
-        await interaction.response.send_modal(modal)
 
     async def thinking_callback(self, interaction: discord.Interaction):
         metadata = self.cache.get(interaction.message.id)

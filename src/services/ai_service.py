@@ -166,6 +166,76 @@ class AIService:
                 texts.extend(self._extract_component_texts([comp.accessory]))
         return texts
 
+    async def extract_full_message_context(self, message: discord.Message) -> str:
+        msg_parts = []
+        content_text = await self._replace_mentions(message.content, message.guild) if message.content else ""
+        if content_text:
+            msg_parts.append(f"Content:\n{content_text}")
+
+        embed_texts = []
+        if message.embeds:
+            for embed in message.embeds:
+                parts = []
+                if embed.title: parts.append(embed.title)
+                if embed.description: parts.append(embed.description)
+                if embed.author and embed.author.name: parts.append(embed.author.name)
+                if embed.footer and embed.footer.text: parts.append(embed.footer.text)
+                for field in embed.fields:
+                    if field.name: parts.append(field.name)
+                    if field.value: parts.append(field.value)
+                if parts:
+                    embed_texts.append(" ".join(parts))
+        if embed_texts:
+            msg_parts.append("Embeds:\n" + "\n---\n".join(embed_texts))
+
+        def _extract_comps_untruncated(comps):
+            t = []
+            if not comps:
+                return t
+            for comp in comps:
+                if isinstance(comp, discord.TextDisplay) and getattr(comp, 'content', None):
+                    t.append(comp.content)
+                elif hasattr(comp, 'children') and comp.children:
+                    t.extend(_extract_comps_untruncated(comp.children))
+                elif hasattr(comp, 'accessory') and comp.accessory:
+                    t.extend(_extract_comps_untruncated([comp.accessory]))
+            return t
+
+        comp_texts = _extract_comps_untruncated(message.components)
+        if comp_texts:
+            msg_parts.append("Components:\n" + "\n".join(comp_texts))
+
+        if message.reference:
+            ref_msg = message.reference.resolved
+            if not ref_msg and message.reference.message_id:
+                try:
+                    ref_msg = await message.channel.fetch_message(message.reference.message_id)
+                except Exception:
+                    pass
+            if ref_msg:
+                ref_parts = []
+                if ref_msg.content:
+                    ref_parts.append(await self._replace_mentions(ref_msg.content, message.guild))
+                if ref_msg.embeds:
+                    for embed in ref_msg.embeds:
+                        parts = []
+                        if embed.title: parts.append(embed.title)
+                        if embed.description: parts.append(embed.description)
+                        if embed.author and embed.author.name: parts.append(embed.author.name)
+                        if embed.footer and embed.footer.text: parts.append(embed.footer.text)
+                        for field in embed.fields:
+                            if field.name: parts.append(field.name)
+                            if field.value: parts.append(field.value)
+                        if parts:
+                            ref_parts.append(" ".join(parts))
+                ref_comps = _extract_comps_untruncated(ref_msg.components)
+                if ref_comps:
+                    ref_parts.extend(ref_comps)
+                if ref_parts:
+                    msg_parts.append("Quoted Context:\n" + "\n".join(ref_parts))
+
+        return "\n\n".join(msg_parts)
+
     async def _replace_mentions(self, text, guild):
         if not guild:
             return text
