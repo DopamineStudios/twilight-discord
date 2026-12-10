@@ -1,9 +1,10 @@
 import discord
-from discord.ext import commands
-from discord import app_commands
 from beacon import preconditions
+from discord import app_commands
+from discord.ext import commands
+
 from src.ui.views import ChatResponseView
-import config
+
 
 class AICog(commands.Cog):
     def __init__(self, bot, ai_service, cache_service):
@@ -71,6 +72,28 @@ class AICog(commands.Cog):
 
         await self.ai_service.handle_incoming_message(after, retry_message=target_response)
 
+    async def _expire_active_response(self, identifier, interaction):
+        active_id = self.ai_service._active_responses.get(identifier)
+        if active_id:
+            try:
+                msg = await interaction.channel.fetch_message(active_id)
+                metadata = self.cache_service.get(active_id)
+                text_content = metadata.response_text if metadata else msg.content or ""
+                time_str = metadata.response_time_str if metadata else "0.0s"
+                expired_view = await self.format_response(
+                    user=interaction.user,
+                    text=text_content,
+                    is_final=True,
+                    identifier=identifier,
+                    message_id=active_id,
+                    initial_time_str=time_str,
+                    view_state="expired"
+                )
+                await msg.edit(view=expired_view)
+            except Exception:
+                pass
+            self.ai_service._active_responses.pop(identifier, None)
+
     clear = app_commands.Group(name="clear", description="Commands to clear Twilight's history.")
 
     @clear.command(name="server", description="Clears Twilight's conversation history for this server.")
@@ -79,6 +102,7 @@ class AICog(commands.Cog):
         if not interaction.guild:
             return await interaction.response.send_message("Use `/clear dm` in DMs.", ephemeral=True)
         identifier = interaction.guild_id
+        await self._expire_active_response(identifier, interaction)
         if identifier in self.ai_service.message_history:
             self.ai_service.message_history[identifier] = []
             if identifier in self.ai_service.last_activity:
@@ -92,6 +116,7 @@ class AICog(commands.Cog):
         if interaction.guild:
             return await interaction.response.send_message("Use `/clear server` in servers.", ephemeral=True)
         identifier = interaction.channel_id
+        await self._expire_active_response(identifier, interaction)
         if identifier in self.ai_service.message_history:
             self.ai_service.message_history[identifier] = []
             if identifier in self.ai_service.last_activity:
