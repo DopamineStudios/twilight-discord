@@ -1,6 +1,6 @@
-# Twilight
+# Twilight Discord
 
-Twilight is a free, open-source Discord AI chatbot built to feel fast, capable, and approachable, powered by **Google Gemma 4** on **Google AI Studio**, built on the [Dopamine Framework](https://framework.dopaminestudios.in/). No strings attached.
+Twilight Discord is the free, open-source Discord AI chatbot for accessing Twilight AI inside Discord, built to feel fast, capable, and approachable, powered by [**Twilight API**](https://github.com/DopamineStudios/twilight-api) (our AI API service) and compatible with any other OpenAI-compatible provider, built on the [Dopamine Framework](https://framework.dopaminestudios.in/).
 
 A **Dopamine Studios** Project.
 
@@ -14,14 +14,45 @@ Questions, suggestions, or issues? Join the support server [here](https://discor
 
 ---
 
+## Quick Setup
+
+Follow these steps to set up and run Twilight Discord locally:
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/DopamineStudios/twilight-discord.git
+   cd twilight-discord
+   ```
+
+2. **Configure environment variables:**
+   Copy [`.env.example`](.env.example:1) to `.env` and configure your credentials:
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and set your `DISCORD_TOKEN` (and adjust any optional AI or model settings if needed).
+
+3. **Install dependencies (using [`uv`](pyproject.toml:19)):**
+   ```bash
+   uv sync
+   ```
+
+4. **Run the bot:**
+   ```bash
+   uv run python3 main.py
+   ```
+
+-# The project and its instructions have been built and tested for Linux. If using a Microslop Winshit operating system, please don't bother us with any issues you may face; they will be ignored and deleted.
+
+---
+
 ## How to talk to Twilight
 
-| Where | How                                                        |
+| Where | How |
 |:------|:-----------------------------------------------------------|
-| **DMs** | Send a message directly, no mention needed.                |
+| **DMs** | Send a message directly, no mention needed. |
 | **Servers** | `@Twilight` in a message, or reply to one of its messages. |
 
-It reads reply context, so quoting a message gives her useful background. Attach images or files when you want it to look at something. It supports common image and document types (not audio or video).
+It reads reply context, so quoting a message gives her useful background. Attach images or files when you want it to look at something. It supports common image and document types.
 
 ---
 
@@ -29,15 +60,15 @@ It reads reply context, so quoting a message gives her useful background. Attach
 
 ### AI Chat
 
-* **Gemma 4 26B:** Responses run through Google’s Gemma 4 family via Google AI Studio, with deeper reasoning for complex prompts.
+* **OpenAI-Compatible Backends:** Fully modularised architecture supporting OpenAI-compatible APIs, optimized for local LLM setups.
 
-* **Streaming replies:** Answers update live as they are generated, so you are not left staring at a blank message.
+* **Streaming replies:** Answers update live as they are generated using advanced Discord UI components, so you are not left staring at a blank message.
 
-* **Thinking indicators:** For harder questions, status messages reflect what it is working on (logic, code, writing, and more).
+* **Status/Thinking indicators:** Status messages reflect what it is working on during response generation.
 
 * **Attachments:** Send images or files in the same message as your prompt; Twilight analyses them in context.
 
-* **Session memory:** It remembers the current conversation while you keep chatting. History is not stored permanently and resets after about an hour of inactivity.
+* **Privacy-focused memory:** It remembers the current conversation while you keep chatting. History is only stored temporarily and resets after an hour of inactivity.
 
 * **Reply-aware context:** Replying to its messages (or quoting others) gives it the quoted text automatically.
 
@@ -49,15 +80,13 @@ It reads reply context, so quoting a message gives her useful background. Attach
 
 * `/ping` — Latency, uptime, and bot diagnostics.
 
-* `/latency graph` — 24-hour API latency graph.
-
 ---
 
 ## Why Twilight?
 
 | Feature | **Twilight** | **Typical Corporate AI Bots** |
 |:--------|:-------------:|:-----------------------------:|
- | **Completely free to use** | ✅ | ❌ |   
+| **Completely free to use** | ✅ | ❌ |
 | **No paywalls or credits** | ✅ | ❌ |
 | **Open source** | ✅ | ❌ |
 | **Works in DMs and servers** | ✅ | ✅ |
@@ -73,7 +102,7 @@ It reads reply context, so quoting a message gives her useful background. Attach
 
 ## History
 
-Twilight is Dopamine Studios' second try at a Discord AI chatbot. The first one was with Dopamine, but local LLMs were too slow on the available hardware, so the only option left was cloud AI.
+Twilight is Dopamine Studios second try at a Discord AI chatbot. The first one was with Dopamine, but local LLMs weren't good enough back then. Twilight was created as the cloud AI chatbot, but now that local AI is good enough, it has been migrated to a local model through Twilight API.
 
 ## License
 
