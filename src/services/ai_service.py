@@ -541,6 +541,29 @@ class AIService:
                     response_text=clean_display_text
                 )
 
+                prev_message_id = self._active_responses.get(identifier)
+                if prev_message_id and prev_message_id != queue_msg.id:
+                    try:
+                        prev_msg = await message.channel.fetch_message(prev_message_id)
+                        metadata = self.cache_service.get(prev_message_id)
+                        prev_text = metadata.response_text if metadata else prev_msg.content or ""
+                        prev_time = metadata.response_time_str if metadata else "0.0s"
+                        if cog and hasattr(cog, "format_response"):
+                            expired_view = await cog.format_response(
+                                user=message.author,
+                                text=prev_text,
+                                is_final=True,
+                                identifier=identifier,
+                                message_id=prev_message_id,
+                                initial_time_str=prev_time,
+                                view_state="expired"
+                            )
+                            await prev_msg.edit(view=expired_view)
+                    except Exception as exp_e:
+                        if hasattr(self.bot, 'logger') and self.bot.logger:
+                            self.bot.logger.error(f"Error expiring previous message {prev_message_id}: {exp_e}", exc_info=True)
+                        pass
+
                 self._active_responses[identifier] = queue_msg.id
                 if cog and hasattr(cog, "format_response"):
                     view = await cog.format_response(
