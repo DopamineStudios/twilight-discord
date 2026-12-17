@@ -1,5 +1,5 @@
 ###############################################################################
-# file: \TwilightAI\twilight-ai\languages\english\statuses.py
+# file: \TwilightAI\twilight_discord-ai\languages\english\statuses.py
 # This file holds the English strings for TwilightAI processing interstitial status messages.
 ###############################################################################
 # To use these strings:
@@ -236,7 +236,7 @@ THINKING_STEP_CONVERSIONS = [
         "Condensing Response Length..."),
     (["expand", "elaborate", "more detail", "deeper dive", "in-depth"],
         "Expanding With More Detail..."),
-    (["persona", "identity", "twilight", "bot name", "character voice"],
+    (["persona", "identity", "twilight_discord", "bot name", "character voice"],
         "Aligning Bot Persona..."),
     (["constraint", "violate", "safety", "policy", "moderation", "nsfw", "content filter",
         "harmful", "refuse"],
