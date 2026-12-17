@@ -104,7 +104,7 @@ class ChatResponseView(PrivateLayoutView):
             container.add_item(discord.ui.TextDisplay(text))
             if self.view_state == "main":
                 btn_time = discord.ui.Button(label=f" {self.initial_time_str} ", style=discord.ButtonStyle.secondary, disabled=True, row=0)
-                btn_retry = discord.ui.Button(label="Retry", style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(config.RETRY_EMOJI), row=0)
+                btn_retry = discord.ui.Button(style=discord.ButtonStyle.secondary, emoji=discord.PartialEmoji.from_str(config.RETRY_EMOJI), row=0)
                 btn_retry.callback = self.retry_callback
 
                 btn_overflow = discord.ui.Button(emoji=discord.PartialEmoji.from_str(config.THREE_DOT_EMOJI), style=discord.ButtonStyle.secondary, row=0)
