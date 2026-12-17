@@ -130,5 +130,7 @@ typing-inspection==0.4.5
     # via pydantic
 urllib3==2.8.0
     # via requests
+watchdog==7.1.1
+    # via twilight
 yarl==1.25.1
     # via aiohttp
