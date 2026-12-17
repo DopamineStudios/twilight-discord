@@ -15,7 +15,7 @@ class StatusCog(commands.Cog):
         activity_name = f"✨️ DM or @ Mention me | {len(self.bot.guilds)} Servers"
 
         await self.bot.change_presence(
-            activity=discord.CustomActivity(name=activity_name)
+            activity=discord.Streaming(name=activity_name, url="https://www.twitch.tv/dopaminediscordbot")
         )
 
     @change_status.before_loop
