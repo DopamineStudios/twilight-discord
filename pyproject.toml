@@ -13,6 +13,7 @@ dependencies = [
     "openai>=3.66.0",
     "discord-beacon>=4.7.2",
     "PyYAML>=6.0.4",
+    "pylatexenc>=2.10",
 ]
 
 [build-system]

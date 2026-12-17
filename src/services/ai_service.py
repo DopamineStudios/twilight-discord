@@ -31,10 +31,11 @@ def get_keyword_regex(keyword: str):
 class AIService:
     _THINKING_STEP_RULES = THINKING_STEP_CONVERSIONS
 
-    def __init__(self, bot, cache_service, media_service):
+    def __init__(self, bot, cache_service, media_service, latex_service=None):
         self.bot = bot
         self.cache_service = cache_service
         self.media_service = media_service
+        self.latex_service = latex_service
         
         self.client = AsyncOpenAI(
             api_key=config.OPENAI_API_KEY,
@@ -605,6 +606,9 @@ class AIService:
                 if not extracted_thinking and full_thinking:
                     extracted_thinking = full_thinking.strip()
 
+                if self.latex_service:
+                    clean_display_text = self.latex_service.convert_to_unicode(clean_display_text)
+
                 token_format, context_percent = await self._calculate_token_metrics(
                     prompt_text=prompt,
                     history_list=messages_payload,
@@ -663,8 +667,9 @@ class AIService:
                 self.message_history[identifier].pop()
 
             self.message_history[identifier].append(new_user_message)
+            assistant_content = clean_display_text if self.latex_service else full_content
             self.message_history[identifier].append(
-                {"role": "assistant", "content": self._replace_markdown_separators(full_content)}
+                {"role": "assistant", "content": self._replace_markdown_separators(assistant_content)}
             )
 
             generation_time = time.time() - start_generation_time

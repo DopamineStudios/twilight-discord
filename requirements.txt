@@ -74,6 +74,8 @@ pydantic==2.14.4
     # via openai
 pydantic-core==2.50.5
     # via pydantic
+pylatexenc==2.11
+    # via twilight
 python-dotenv==1.2.4
     # via twilight
 pyyaml==6.0.4
