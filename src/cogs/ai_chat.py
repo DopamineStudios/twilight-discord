@@ -104,7 +104,7 @@ class AICog(commands.Cog):
                     initial_time_str=time_str,
                     view_state="expired"
                 )
-                await msg.edit(view=expired_view)
+                await msg.edit(view=expired_view, allowed_mentions=discord.AllowedMentions.none())
             except Exception:
                 pass
             self.ai_service._active_responses.pop(identifier, None)

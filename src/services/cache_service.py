@@ -1,8 +1,10 @@
-import time
 import asyncio
+import time
 from dataclasses import dataclass
+
 import discord
 from beacon import PrivateLayoutView
+
 
 @dataclass
 class ResponseMetadata:
@@ -71,9 +73,9 @@ class CacheService:
                         initial_time_str=metadata.response_time_str,
                         view_state="expired"
                     )
-                    await message.edit(view=view)
+                    await message.edit(view=view, allowed_mentions=discord.AllowedMentions.none())
                 else:
-                    await message.edit(view=PrivateLayoutView(user=message.author))
+                    await message.edit(view=PrivateLayoutView(user=message.author), allowed_mentions=discord.AllowedMentions.none())
         except discord.NotFound:
             pass
         except discord.Forbidden:

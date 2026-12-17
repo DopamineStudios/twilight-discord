@@ -312,7 +312,7 @@ class AIService:
                     view_state="main",
                     loading_text=picked_response
                 )
-                await message.edit(view=view)
+                await message.edit(view=view, allowed_mentions=discord.AllowedMentions.none())
             except discord.NotFound:
                 break
             try:
@@ -406,9 +406,9 @@ class AIService:
 
         if retry_message:
             queue_msg = retry_message
-            await queue_msg.edit(content=None, view=initial_view, embed=None)
+            await queue_msg.edit(content=None, view=initial_view, embed=None, allowed_mentions=discord.AllowedMentions.none())
         else:
-            queue_msg = await message.reply(view=initial_view, mention_author=False)
+            queue_msg = await message.reply(view=initial_view, mention_author=False, allowed_mentions=discord.AllowedMentions.none())
 
         initial_view.message_id = queue_msg.id
 
@@ -465,7 +465,7 @@ class AIService:
                     view_state="main",
                     loading_text="Analysing..."
                 )
-                await queue_msg.edit(view=analysing_view)
+                await queue_msg.edit(view=analysing_view, allowed_mentions=discord.AllowedMentions.none())
                 stop_event = asyncio.Event()
                 worker_task = asyncio.create_task(
                     self._personality_worker(queue_msg, stop_event, cog, identifier, message.author, mode=3)
@@ -565,7 +565,7 @@ class AIService:
                                     loading_text=current_step
                                 )
                                 try:
-                                    await queue_msg.edit(view=view)
+                                    await queue_msg.edit(view=view, allowed_mentions=discord.AllowedMentions.none())
                                 except Exception as e:
                                     if hasattr(self.bot, 'logger') and self.bot.logger:
                                         self.bot.logger.error(f"Error editing message view (thinking): {e}", exc_info=True)
@@ -592,7 +592,7 @@ class AIService:
                                 view_state="main"
                             )
                             try:
-                                await queue_msg.edit(view=view)
+                                await queue_msg.edit(view=view, allowed_mentions=discord.AllowedMentions.none())
                             except Exception as e:
                                 if hasattr(self.bot, 'logger') and self.bot.logger:
                                     self.bot.logger.error(f"Error editing message view (streaming): {e}", exc_info=True)
@@ -628,7 +628,7 @@ class AIService:
                                 initial_time_str=prev_time,
                                 view_state="expired"
                             )
-                            await prev_msg.edit(view=expired_view)
+                            await prev_msg.edit(view=expired_view, allowed_mentions=discord.AllowedMentions.none())
                     except Exception as exp_e:
                         if hasattr(self.bot, 'logger') and self.bot.logger:
                             self.bot.logger.error(f"Error expiring previous message {prev_message_id}: {exp_e}", exc_info=True)
@@ -645,7 +645,7 @@ class AIService:
                         initial_time_str=response_time_str,
                         view_state="main"
                     )
-                    await queue_msg.edit(view=view)
+                    await queue_msg.edit(view=view, allowed_mentions=discord.AllowedMentions.none())
 
                 self.cache_service.set(
                     message_id=queue_msg.id,
@@ -684,9 +684,9 @@ class AIService:
                         message_id=queue_msg.id,
                         view_state="expired"
                     )
-                    await queue_msg.edit(content=None, view=error_view, embed=None)
+                    await queue_msg.edit(content=None, view=error_view, embed=None, allowed_mentions=discord.AllowedMentions.none())
                 else:
-                    await queue_msg.edit(content=None, view=None, embed=None)
+                    await queue_msg.edit(content=None, view=None, embed=None, allowed_mentions=discord.AllowedMentions.none())
             except Exception as inner_e:
                 if hasattr(self.bot, 'logger') and self.bot.logger:
                     self.bot.logger.error(f"Error updating error message in chat: {inner_e}", exc_info=True)
