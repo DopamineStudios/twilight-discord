@@ -31,14 +31,9 @@ Follow these steps to set up and run Twilight Discord locally:
    ```
    Open `.env` and set your `DISCORD_TOKEN` (and adjust any optional AI or model settings if needed).
 
-3. **Install dependencies (using [`uv`](pyproject.toml:19)):**
+3. **Build and run with Docker Compose:**
    ```bash
-   uv sync
-   ```
-
-4. **Run the bot:**
-   ```bash
-   uv run python3 main.py
+   docker compose up --build -d
    ```
    
 <small> NOTE: The project and its instructions have been built and tested for Linux. If using a Microslop Winshit operating system, please don't bother us with any issues you may face; they will be ignored and deleted.

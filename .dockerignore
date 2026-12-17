@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.example
+.junie/
+tests/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+discord.log
+README.md
+LICENSE

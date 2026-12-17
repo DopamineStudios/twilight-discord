@@ -1,0 +1,9 @@
+services:
+  twilight-bot:
+    build: .
+    container_name: twilight-discord
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./discord.log:/app/discord.log
