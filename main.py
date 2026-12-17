@@ -1,7 +1,5 @@
 import asyncio
 import logging
-from config import TOKEN, LOGGING_DEBUG_MODE, init_prompt_watcher
-
 import os
 import traceback
 from logging.handlers import RotatingFileHandler
@@ -60,7 +58,7 @@ bot.container = Container(bot=bot)
 if __name__ == "__main__":
     async def main_async():
         try:
-            init_prompt_watcher()
+            config.init_prompt_watcher()
             async with bot:
                 await bot.start(config.TOKEN)
         except Exception as e:
