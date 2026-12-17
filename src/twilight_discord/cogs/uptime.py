@@ -5,7 +5,7 @@ import asyncio
 import aiohttp
 from discord.ext import commands, tasks
 
-from src.core import config
+from src.twilight_discord.core import config
 
 
 class StatusHeartbeat(commands.Cog):

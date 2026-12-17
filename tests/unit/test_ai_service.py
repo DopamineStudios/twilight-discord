@@ -2,7 +2,7 @@ from unittest.mock import MagicMock
 
 import discord
 
-from src.services.ai_service import AIService, MD_SEPARATOR
+from src.twilight_discord.services.ai_service import AIService, MD_SEPARATOR
 
 
 def test_replace_markdown_separators():

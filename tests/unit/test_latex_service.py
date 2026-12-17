@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from src.services.latex_service import LatexService
+from src.twilight_discord.services.latex_service import LatexService
 
 
 def test_latex_service_pylatexenc():

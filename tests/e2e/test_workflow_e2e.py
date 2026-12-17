@@ -1,10 +1,12 @@
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
-from src.services.ai_service import AIService
-from src.services.cache_service import CacheService
-from src.services.media_service import MediaService
-from src.cogs.ai_chat import AICog
+
+from src.twilight_discord.cogs.ai_chat import AICog
+from src.twilight_discord.services.ai_service import AIService
+from src.twilight_discord.services.cache_service import CacheService
+from src.twilight_discord.services.media_service import MediaService
+
 
 class MockChunkDelta:
     def __init__(self, content=None, reasoning_content=None):

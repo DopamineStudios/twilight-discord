@@ -2,10 +2,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from src.cogs.ai_chat import AICog
-from src.cogs.dev_utils import DevUtils
-from src.cogs.statuscycler import StatusCog
-from src.cogs.uptime import StatusHeartbeat
+from src.twilight_discord.cogs.ai_chat import AICog
+from src.twilight_discord.cogs.dev_utils import DevUtils
+from src.twilight_discord.cogs.statuscycler import StatusCog
+from src.twilight_discord.cogs.uptime import StatusHeartbeat
 
 
 @pytest.mark.asyncio
@@ -140,7 +140,7 @@ async def test_status_heartbeat_cog(mock_bot):
 
 @pytest.mark.asyncio
 async def test_status_heartbeat_execution():
-    with patch("src.core.config.HEARTBEAT_URL", "https://example.com/heartbeat"):
+    with patch("src.twilight_discord.core.config.HEARTBEAT_URL", "https://example.com/heartbeat"):
         bot = MagicMock()
         bot.logger = MagicMock()
         heartbeat = StatusHeartbeat(bot=bot)

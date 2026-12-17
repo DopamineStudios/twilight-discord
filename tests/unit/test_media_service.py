@@ -1,6 +1,9 @@
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from src.services.media_service import MediaService
+
+import pytest
+
+from src.twilight_discord.services.media_service import MediaService
+
 
 @pytest.mark.asyncio
 async def test_media_service_handle_attachments():

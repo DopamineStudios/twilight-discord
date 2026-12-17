@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, AsyncMock
 
 import pytest
 
-from src.ui.views import ChatResponseView, ReportModal
+from src.twilight_discord.ui.views import ChatResponseView, ReportModal
 
 
 def test_chat_response_view_initialization(mock_author):

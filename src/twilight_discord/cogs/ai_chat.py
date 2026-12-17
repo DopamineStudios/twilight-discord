@@ -3,7 +3,7 @@ from beacon import preconditions
 from discord import app_commands
 from discord.ext import commands
 
-from src.ui.views import ChatResponseView, ReportModal
+from src.twilight_discord.ui.views import ChatResponseView, ReportModal
 
 
 class AICog(commands.Cog):

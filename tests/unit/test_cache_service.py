@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
-from src.services.cache_service import CacheService, ResponseMetadata
+from src.twilight_discord.services.cache_service import CacheService, ResponseMetadata
 
 
 def test_response_metadata_dataclass():

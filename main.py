@@ -7,8 +7,8 @@ from logging.handlers import RotatingFileHandler
 import discord
 from beacon.bot import BeaconAutoShardedBot
 
-from src.core import config
-from src.core.container import Container
+from src.twilight_discord.core import config
+from src.twilight_discord.core.container import Container
 
 if not config.TOKEN:
     raise SystemExit("ERROR: Set DISCORD_TOKEN in a .env in root folder.")
@@ -49,7 +49,7 @@ bot = BeaconAutoShardedBot(
     allowed_mentions=allowed_mentions,
     version_file="VERSION.txt",
     accent_colour=discord.Colour(0xbd6869),
-    cogs_path="src/cogs",
+    cogs_path="src/twilight_discord/cogs",
 )
 
 # Initialize DI container and attach to bot

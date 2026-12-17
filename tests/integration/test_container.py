@@ -1,8 +1,8 @@
-from src.core.container import Container
-from src.services.ai_service import AIService
-from src.services.cache_service import CacheService
-from src.services.latex_service import LatexService
-from src.services.media_service import MediaService
+from src.twilight_discord.core.container import Container
+from src.twilight_discord.services.ai_service import AIService
+from src.twilight_discord.services.cache_service import CacheService
+from src.twilight_discord.services.latex_service import LatexService
+from src.twilight_discord.services.media_service import MediaService
 
 
 def test_container_initialization(mock_bot):

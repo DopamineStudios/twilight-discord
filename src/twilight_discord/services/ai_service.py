@@ -8,7 +8,7 @@ import discord
 from openai import AsyncOpenAI
 
 from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
-from src.core import config
+from src.twilight_discord.core import config
 
 MD_SEPARATOR = "𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖"
 THINKING_REGEX = re.compile(r"<think>(.*?)</think>", re.DOTALL)

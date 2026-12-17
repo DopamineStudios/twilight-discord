@@ -4,7 +4,7 @@ import time
 import discord
 from beacon import PrivateLayoutView
 
-from src.core import config
+from src.twilight_discord.core import config
 
 
 class ReportContainerView(PrivateLayoutView):
