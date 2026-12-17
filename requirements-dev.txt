@@ -94,6 +94,8 @@ pydantic-core==2.50.5
     # via pydantic
 pygments==2.21.0
     # via pytest
+pylatexenc==2.11
+    # via twilight
 pytest==9.2.0
     # via
     #   pytest-asyncio
