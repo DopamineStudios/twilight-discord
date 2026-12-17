@@ -7,7 +7,7 @@ from logging.handlers import RotatingFileHandler
 import discord
 from beacon.bot import BeaconAutoShardedBot
 
-import config
+from src.core import config
 from src.core.container import Container
 
 if not config.TOKEN:

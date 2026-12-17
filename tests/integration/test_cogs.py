@@ -140,7 +140,7 @@ async def test_status_heartbeat_cog(mock_bot):
 
 @pytest.mark.asyncio
 async def test_status_heartbeat_execution():
-    with patch("config.HEARTBEAT_URL", "https://example.com/heartbeat"):
+    with patch("src.core.config.HEARTBEAT_URL", "https://example.com/heartbeat"):
         bot = MagicMock()
         bot.logger = MagicMock()
         heartbeat = StatusHeartbeat(bot=bot)

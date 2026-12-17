@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 import discord
 from openai import AsyncOpenAI
 
-import config
 from languages.english.statuses import StatusEngine, THINKING_STEP_CONVERSIONS
+from src.core import config
 
 MD_SEPARATOR = "𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖𝄖"
 THINKING_REGEX = re.compile(r"<think>(.*?)</think>", re.DOTALL)

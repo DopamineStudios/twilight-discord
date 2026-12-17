@@ -1,4 +1,4 @@
-import config
+from src.core import config
 from src.services.ai_service import AIService
 from src.services.cache_service import CacheService
 from src.services.latex_service import LatexService

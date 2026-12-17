@@ -1,11 +1,8 @@
-import re
-import os
-import tempfile
-import mimetypes
 import base64
+import mimetypes
+import re
+
 import aiohttp
-from openai import AsyncOpenAI
-import config
 
 MEDIA_REGEX = re.compile(r'(https?://\S+)', re.IGNORECASE)
 IMAGE_MEDIA_PATTERNS = [

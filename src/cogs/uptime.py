@@ -5,7 +5,7 @@ import asyncio
 import aiohttp
 from discord.ext import commands, tasks
 
-import config
+from src.core import config
 
 
 class StatusHeartbeat(commands.Cog):

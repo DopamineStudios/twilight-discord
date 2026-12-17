@@ -1,9 +1,10 @@
 import os
+import time  # for debouncing (double read)
 from pathlib import Path
+
 from dotenv import load_dotenv
-import time # for debouncing (double read)
-from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 load_dotenv()
 
@@ -43,7 +44,7 @@ TWILIGHT_LOADING = os.getenv("TWILIGHT_LOADING")
 LOADING_DOT = os.getenv("LOADING_DOT")
 
 # Base Directory & System Prompts
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 PROMPT_PATH = BASE_DIR / "prompts" / "prompt.txt"
 SYSTEM_PROMPT = "You are Twilight."
 
