@@ -1,12 +1,14 @@
-from beacon.bot import BeaconAutoShardedBot
-import discord
+import asyncio
 import logging
-from logging.handlers import RotatingFileHandler
-import config
-from src.core.container import Container
 import os
 import traceback
-import asyncio
+from logging.handlers import RotatingFileHandler
+
+import discord
+from beacon.bot import BeaconAutoShardedBot
+
+import config
+from src.core.container import Container
 
 if not config.TOKEN:
     raise SystemExit("ERROR: Set DISCORD_TOKEN in a .env in root folder.")
@@ -36,7 +38,6 @@ handler.setFormatter(formatter)
 
 intents = discord.Intents.default()
 intents.message_content = True
-intents.members = True
 intents.dm_messages = True
 
 allowed_mentions = discord.AllowedMentions(replied_user=False)
