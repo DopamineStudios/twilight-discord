@@ -5,6 +5,7 @@ from discord.ext import commands
 class DevUtils(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+
     @beacon_commands.command(name="ls", description="List all servers the bot is in.", permissions_preset="bot_owner")
     async def ls(self, interaction: discord.Interaction):
         guilds = self.bot.guilds
@@ -18,10 +19,11 @@ class DevUtils(commands.Cog):
         ]
 
         view = ViewPaginator(
+            user=interaction.user,
             title=f"Server List ({len(guilds)} total)",
             data=data,
             per_page=10,
-            color=discord.Color(0xbd6869)
+            colour=discord.Color(0xbd6869)
         )
 
         await interaction.response.send_message(
@@ -29,5 +31,6 @@ class DevUtils(commands.Cog):
             view=view,
             ephemeral=True
         )
+
 async def setup(bot):
     await bot.add_cog(DevUtils(bot))
