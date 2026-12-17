@@ -44,7 +44,7 @@ TWILIGHT_LOADING = os.getenv("TWILIGHT_LOADING")
 LOADING_DOT = os.getenv("LOADING_DOT")
 
 # Base Directory & System Prompts
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 PROMPT_PATH = BASE_DIR / "prompts" / "prompt.txt"
 SYSTEM_PROMPT = "You are Twilight."
 
@@ -97,6 +97,7 @@ def init_prompt_watcher():
     observer = Observer()
 
     # Watchdog monitors directories, so we point it to the 'prompts' folder
+    PROMPT_PATH.parent.mkdir(parents=True, exist_ok=True)
     observer.schedule(handler, path=str(PROMPT_PATH.parent), recursive=False)
     observer.start()
     print("[INIT] Operating system file-watcher started successfully for prompt.txt")
